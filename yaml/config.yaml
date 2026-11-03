@@ -2,8 +2,12 @@ seed:
 max_peaks: 100
 epochs: 50
 batch_size: 100
-lr_warmup_steps: 20000
-lr: 8e-5
+lr:
+  warmup_steps: 20000
+  flat_rate: 2e-4
+  flat_steps: 0
+  end_rate: 1e-5
+  decay_steps: 3000000
 max_steps: 1e10
 tasks:
   #- NaryTask
@@ -28,12 +32,12 @@ nn_eval:
 
 # Logging
 log_wandb: True
-wandb_project: nottobeusedagain
+wandb_project: foundation
 wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: False
+svwts: True
 svfreq: 1800
 svgrad: False
 debug: False
