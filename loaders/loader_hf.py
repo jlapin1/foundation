@@ -33,12 +33,14 @@ def map_fn(
     tokenizer, 
     dic=None, 
     top=100, 
-    max_seq=50,
+    max_seq=40,
     mz_key='mz',
     ab_key='ab',
     charge_key='charge',
     mass_key='mass',
     name_key='name',
+    scan_key='scan',
+    sequence_key=None,
 ):
     example['iloc'] = idx
     ab = example[ab_key]
@@ -61,11 +63,11 @@ def map_fn(
     example['charge'] = example[charge_key]
     example['mass'] = example[mass_key]
     example['spectrum_length'] = spectrum_length
-    example['name'] = f"{example[name_key]}|{example['scan']}"
-    if tokenizer is not None and 'modified_sequence' in example:
-        tokenized_sequence = tokenizer(example['modified_sequence'])
+    example['name'] = f"{example[name_key]}|{example[scan_key]}"
+    if tokenizer is not None and sequence_key is not None:
+        tokenized_sequence = tokenizer(example[sequence_key])
         peptide_length = len(tokenized_sequence)
-        #example['tokenized_sequence'] = th.tensor([dic[m] for m in tokenized_sequence] + (max_seq-peptide_length)*[dic['X']], dtype=th.int32)
+        example['modified_sequence'] = th.tensor([dic[m] for m in tokenized_sequence] + (max_seq-peptide_length)*[dic['X']], dtype=th.int32)
         example['peptide_length'] = th.tensor(peptide_length, dtype=th.int32)
         #example['spectrum_length'] = th.tensor(spectrum_length, dtype=th.int32)
 
@@ -113,6 +115,7 @@ class LoaderHF:
         dictionary_path: str=None,
         tokenizer_path: str=None,
         top_pks: int=100,
+        max_seq: int=40,
         batch_size: int=100,
         num_workers: int=0,
         **kwargs
@@ -134,10 +137,12 @@ class LoaderHF:
         # Dictionary
         if dictionary_path is not None:
             self.amod_dic = {
-                line.split()[0]:m for m, line in enumerate(open(dictionary_path))
+                line.split('\t')[0]:m for m, line in enumerate(open(dictionary_path))
             }
             self.amod_dic['X'] = len(self.amod_dic)
             self.amod_dic_rev = {b:a for a,b in self.amod_dic.items()}
+        else:
+            self.amod_dic = None
 
         # Dictionary masses
         """masses_path = os.path.join(dataset_path, "ns_masses.txt")
@@ -159,8 +164,6 @@ class LoaderHF:
         sys.path.append(tokenizer_path)
         from enumerate_tokens import partition_modified_sequence"""
         self.tokenizer = partition_modified_sequence
-        self.amod_dic = None
-        max_seq = None
         
         # Training Dataset
         data_files = {m:n for m, n in dataset_path.items() if n!=None}
@@ -187,7 +190,7 @@ class LoaderHF:
         ).with_format("numpy")
         
         base = os.path.split(data_files['val'])[0]
-        lambda_function_val = self.create_lambda_function(base, None, None, top_pks, None)
+        lambda_function_val = self.create_lambda_function(base, self.tokenizer, self.amod_dic, top_pks, max_seq)
         dataset_val = dataset_val.map(
             lambda_function_val,
             with_indices=True,
@@ -266,5 +269,7 @@ class LoaderHF:
             charge_key=keys.loc['charge_key'].item(),
             mass_key=keys.loc['mass_key'].item(),
             name_key=keys.loc['name_key'].item(),
+            scan_key=keys.loc['scan_key'].item() if 'scan_key' in keys.index else 'scan',
+            sequence_key=keys.loc['sequence_key'].item() if 'sequence_key' in keys.index else None,
         )
         return lambda_function

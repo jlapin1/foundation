@@ -261,6 +261,10 @@ class Header(nn.Module):
             from .data2vec_modules import Data2VecPredictor
             dic = head_dic['Data2Vec']
             self.heads['Data2Vec'] = Data2VecPredictor(**dic, in_units=IU)
+
+        if "contrastive" in head_dic.keys():
+            self.heads['contrastive'] = lambda x, **kwargs: x 
+
         
         self.opts = {
             key: th.optim.Adam(self.heads[key].parameters(), lr=lr)

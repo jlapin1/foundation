@@ -7,9 +7,10 @@ lr: 8e-5
 max_steps: 1e10
 tasks:
   #- NaryTask
-  - VAE
+  #- VAE
   #- JEPA
   #- Data2Vec
+  - contrastive
 
 # Downstream evaluation
 steps_per_report: 15000
@@ -27,8 +28,8 @@ nn_eval:
   query_batch_size: 2048
 
 # Logging
-log_wandb: True
-wandb_project: nottobeusedagain
+log_wandb: False
+wandb_project: foundation
 wandb_entity: joellapin
 
 # Loading and Saving
