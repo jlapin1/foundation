@@ -19,7 +19,7 @@ Data2Vec:
     decay_0: 0.999
     decay_e: 0.9999
     steps: 500000
-contrastive:
+Contrastive:
   peptide_encoder_dic:
     depth: 3
 #nary_ab:

@@ -3,14 +3,14 @@ max_peaks: 100
 epochs: 50
 batch_size: 100
 lr_warmup_steps: 20000
-lr: 8e-5
+lr: 2e-4
 max_steps: 1e10
 tasks:
   #- NaryTask
   #- VAE
   #- JEPA
   #- Data2Vec
-  - contrastive
+  - Contrastive
 
 # Downstream evaluation
 steps_per_report: 15000

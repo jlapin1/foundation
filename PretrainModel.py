@@ -22,7 +22,7 @@ device = th.device("cuda" if th.cuda.is_available() else "cpu")
 print("Device:", device)
 
 ################################################################################
-#                        Configuration settings                                #
+#                        Configuration files                                   #
 ################################################################################
 
 
@@ -42,6 +42,20 @@ with open(os.path.join("./denovo_base/yaml/config.yaml")) as stream:
     dnconfig = yaml.safe_load(stream)
 config['lr'] = float(config['lr'])
 
+################################################################################
+#                                  Loader                                      #
+################################################################################
+
+from loaders.loader_hf import LoaderHF
+from copy import deepcopy
+
+dc['loader']['batch_size'] = config['batch_size']
+L = LoaderHF(**dc['loader'])
+
+################################################################################
+#                        Configuration alterations                             #
+################################################################################
+
 # NOTE about trading information between yaml files:
 # I don't want to have to specify inputs in 2 different yaml files that must be 
 # consistent with each other. Instead, 1 yaml file can have all relevant input 
@@ -58,6 +72,9 @@ header_dict['tasks']['VAE']['output_dim'] = int(np.floor((tc['VAE']['mzlims'][1]
 header_dict['tasks']['JEPA']['out_units'] = mconf['encoder_dict']['running_units']
 if 'Data2Vec' in config['tasks']:
     mconf['encoder_dict']['masked'] = True # Inputs need to be masked
+if 'Contrastive' in config['tasks']:
+    tc['Contrastive']['peptide_encoder_dic']['tokens'] = len(L.amod_dic)
+    tc['Contrastive']['peptide_encoder_dic']['running_units'] = mconf['encoder_dict']['running_units']
 #header_dict['tasks']['nary_ab']['num_classes'] = tc['nary_ab']['buckets']
 #mzh = tc['hidden_mz']
 #header_dict['tasks']['hidden_mz']['bins'] = int( 
@@ -90,16 +107,6 @@ for key in dsconfig:
 # Denovo downstream evaluation
 if mconf['encoder_dict']['class_token']:
     config['nn_eval']['pooling'] = 'class_token'
-
-################################################################################
-#                                  Loader                                      #
-################################################################################
-
-from loaders.loader_hf import LoaderHF
-from copy import deepcopy
-
-dc['loader']['batch_size'] = config['batch_size']
-L = LoaderHF(**dc['loader'])
 
 ################################################################################
 #                                   Model                                      #
@@ -321,13 +328,7 @@ def train_step(batch, task, enc_opt, head_opt):
     inp = T[task].inptarg(batch)
     #inp['length'] = batch['length']
     
-    if False:#hasattr(encoder, 'its'):
-        if encoder.its == 1: 
-            enc_output = encoder(**inp)
-        else:
-            enc_output = encoder.RecycleTrainOutput(inp)
-    else:
-        enc_output = encoder(**inp)
+    enc_output = encoder(**inp)
 
     prediction = header(enc_output['emb'], head_outputs, head_kwargs=T[task].head_kwargs)
     loss = T[task].loss(prediction[task])
@@ -341,7 +342,7 @@ def train_step(batch, task, enc_opt, head_opt):
     
     encoder.global_step +=1
 
-    T[task].on_train_step_end()
+    T[task].on_train_step_end(encoder=encoder, opt=enc_opt)
 
     return loss
 

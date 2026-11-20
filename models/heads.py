@@ -4,6 +4,24 @@ import torch as th
 from torch import nn
 from .vae_decoder import VAEDecoder
 
+class DummyOpt:
+    def __init__(self):
+        self.param_groups = [0,{'lr':0}]
+    def step(self):
+        pass
+    def to(self, *args, **kwargs):
+        pass
+    def zero_grad(self):
+        pass
+
+class DummyModel:
+    def __init__(self):
+        pass
+    def to(self, *args, **kwargs):
+        pass
+    def __call__(self, emb, **kwargs):
+        return emb[:, 0]
+
 class ClassifierHead(nn.Module):
     # Outputs a desired number (num_classes) of classes
     # - One number for the ENTIRE SPECTRUM if spectrum_wise=False
@@ -262,15 +280,17 @@ class Header(nn.Module):
             dic = head_dic['Data2Vec']
             self.heads['Data2Vec'] = Data2VecPredictor(**dic, in_units=IU)
 
-        if "contrastive" in head_dic.keys():
-            self.heads['contrastive'] = lambda x, **kwargs: x 
+        if "Contrastive" in head_dic.keys():
+            self.heads['Contrastive'] = DummyModel()
 
-        
-        self.opts = {
-            key: th.optim.Adam(self.heads[key].parameters(), lr=lr)
-            for key in 
-            self.heads.keys()
-        }
+        self.opts = {}
+        for key in self.heads.keys():
+            try:
+                optimizer = th.optim.Adam(self.heads[key].parameters(), lr=lr)
+            except:
+                optimizer = DummyOpt()
+            
+            self.opts[key] = optimizer
 
     def forward(self, emb, outs='all', head_kwargs={}):
         out = {}

@@ -65,9 +65,10 @@ def map_fn(
     example['spectrum_length'] = spectrum_length
     example['name'] = f"{example[name_key]}|{example[scan_key]}"
     if tokenizer is not None and sequence_key is not None:
-        tokenized_sequence = tokenizer(example[sequence_key])
+        tokenized_sequence = tokenizer(example[sequence_key])[:max_seq]
         peptide_length = len(tokenized_sequence)
-        example['modified_sequence'] = th.tensor([dic[m] for m in tokenized_sequence] + (max_seq-peptide_length)*[dic['X']], dtype=th.int32)
+        example['intseq'] = th.tensor([dic[m] for m in tokenized_sequence] + (max_seq-peptide_length)*[dic['X']], dtype=th.int32)
+        assert len(example['intseq']) == max_seq, len(example['intseq'])
         example['peptide_length'] = th.tensor(peptide_length, dtype=th.int32)
         #example['spectrum_length'] = th.tensor(spectrum_length, dtype=th.int32)
 
@@ -82,12 +83,6 @@ def collate_fn(batch_list):
     charge  = np.stack([m['charge'] for m in batch_list])
     mass    = np.stack([m['mass'] for m in batch_list])
     
-    if 'peptide_length' in batch_list[0]:
-        peplen = np.array([m['peptide_length'].item() for m in batch_list])
-        modseq = np.array([m['modified_sequence'] for m in batch_list])
-    if 'replicate_counts' in batch_list[0]:
-        replicates = np.array([m['replicate_counts'].item() for m in batch_list]).astype(np.int32)
-
     out = {
         'name': name,
         'iloc': iloc,
@@ -96,14 +91,17 @@ def collate_fn(batch_list):
         'charge': th.tensor(charge, dtype=th.int32),
         'mass': th.tensor(mass, dtype=th.float32),
         'length': th.tensor(speclen, dtype=th.int32),
-        #'intseq': intseq,
-        #'peplen': peplen,
-        #'spectrum_lengths': speclen[:,None],
     }
+    if 'modified_sequence' in batch_list[0]:
+        out['modified_sequence'] = np.array([m['modified_sequence'] for m in batch_list])
     if 'peptide_length' in batch_list[0]:
-        out['peplen'] = peplen
-        out['modified_sequence'] = modseq
+        peplen = np.array([m['peptide_length'].item() for m in batch_list])
+        out['peplen'] = th.tensor(peplen, dtype=th.int32)
+    if 'intseq' in batch_list[0]:
+        intseq = np.array([m['intseq'] for m in batch_list])
+        out['intseq'] = th.tensor(intseq, dtype=th.int32)
     if 'replicate_counts' in batch_list[0]:
+        replicates = np.array([m['replicate_counts'].item() for m in batch_list]).astype(np.int32)
         out['replicate_counts'] = replicates
     
     return out

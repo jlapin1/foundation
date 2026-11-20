@@ -1,8 +1,8 @@
 loader:
   dataset_path: 
     train: /cmnfs/data/proteomics/foundational_model/MassiveKB/parquet/processed/*train*parquet
-    val: /cmnfs/data/proteomics/foundational_model/MassiveKB/parquet/processed/*val*parquet
-    test: /cmnfs/data/proteomics/foundational_model/MassiveKB/parquet/processed/*val.parquet
+    val: /cmnfs/data/proteomics/foundational_model/kingdoms/parquet/retrieval/kingdoms_retrieval_10k.parquet
+    test: /cmnfs/data/proteomics/foundational_model/kingdoms/parquet/retrieval/kingdoms_retrieval_10k.parquet
   path_extension:
   dictionary_path: /cmnfs/data/proteomics/foundational_model/MassiveKB/dictionary.tsv
   pep_length: [0, 40]

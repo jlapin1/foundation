@@ -44,17 +44,23 @@ def save_full_model(model, optimizer, svdir, remark=""):
 
 def save_all_weights(svdir, encodern, header, tasks, remark="", clear=False):
     if clear:
-        os.system("rm %s/weights/*"%svdir)
+        try:
+            os.system("rm %s/weights/*"%svdir)
+        except:
+            pass
     encoder, optencoder = encodern
     save_full_model(encoder, optencoder, svdir, remark=remark)
     # Save header optimizer weights individually
     for task_name in header.heads.keys():
-        th.save(header.heads[task_name].state_dict(), "%s/weights/head_%s_%s.wts"%(svdir, task_name, remark))
-        # optimizer.name should have opt_ already in it (see Header in models)
-        fn = '%s/weights/opt_%s_%s.wts'%(svdir, task_name, remark)
-        save_optimizer_state(header.opts[task_name], fn)
-        # Save any task specific parameters/models
-        tasks[task_name].on_save(svdir, remark)
+        try:
+            th.save(header.heads[task_name].state_dict(), "%s/weights/head_%s_%s.wts"%(svdir, task_name, remark))
+            # optimizer.name should have opt_ already in it (see Header in models)
+            fn = '%s/weights/opt_%s_%s.wts'%(svdir, task_name, remark)
+            save_optimizer_state(header.opts[task_name], fn)
+            # Save any task specific parameters/models
+            tasks[task_name].on_save(svdir, remark)
+        except:
+            pass
 
 find_file = lambda Match, loadpath: os.path.join(loadpath, [m for m in os.listdir(loadpath) if Match in m][0])
 
