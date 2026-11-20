@@ -18,7 +18,7 @@ encoder_dict:
   use_mass: False
   class_token: True
   bias: # 'pairwise' | 'regular' | False | None
-  dropout: 0.1
+  dropout: 0
   pw_mz_units: 512
   pw_run_units: 64
   pw_attention_ch: 32

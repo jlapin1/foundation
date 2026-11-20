@@ -295,3 +295,5 @@ def sample_lognormal_poisson(minimum=1, maximum=10, num_samples=1, target_mean=2
     integers[integers > maximum] = maximum
 
     return integers
+
+str2float = lambda x: eval(x) if type(x)==str else x

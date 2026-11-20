@@ -40,7 +40,7 @@ with open("./yaml/downstream.yaml") as stream:
     dsconfig = yaml.safe_load(stream)
 with open(os.path.join("./denovo_base/yaml/config.yaml")) as stream:
     dnconfig = yaml.safe_load(stream)
-config['lr'] = float(config['lr'])
+#config['lr'] = float(config['lr'])
 
 ################################################################################
 #                                  Loader                                      #
@@ -124,15 +124,30 @@ def turn_grad_on(encoder_model, grad_vector=None):
         parm.requires_grad = needs_grad
 
 def update_lr():
-    warmup_left = config['lr_warmup_steps'] - lr_phase_count[0]
-    if warmup_left > 0:
-        step_size = (config['lr'] - optencoder.param_groups[-1]['lr']) / warmup_left
-        optencoder.param_groups[-1]['lr'] += step_size
-        for optimizer in header.opts.values():
-            optimizer.param_groups[-1]['lr'] += step_size
+    curlr = optencoder.param_groups[-1]['lr']
+    if config['lr']['warmup_steps'] > lr_phase_count[0]:
+        LR = np.minimum(flat_rate, curlr + lr_warmup_increment)
         lr_phase_count[0] += 1
-    else:
+    elif lr_phase_count[1] < lr_flat_steps:
         lr_phase_count[1] += 1
+        LR = curlr
+    else:
+        LR = np.maximum(end_rate, flat_rate * lr_alpha**lr_phase_count[2])
+        lr_phase_count[2] += 1
+    
+    optencoder.param_groups[-1]['lr'] = LR
+    for optimizer in header.opts.values():
+        optimizer.param_groups[-1]['lr'] = LR
+
+# Phase 1 warmup
+flat_rate = U.str2float(config['lr']['flat_rate'])
+lr_warmup_increment = (flat_rate-1e-7) / np.maximum(config['lr']['warmup_steps'], 1)
+# Phase 2 flat
+lr_flat_steps = U.str2float(config['lr']['flat_steps'])
+# Phase 3 decay
+lr_decay_steps = U.str2float(config['lr']['decay_steps']);end_rate = U.str2float(config['lr']['end_rate'])
+lr_alpha = np.exp(np.log(end_rate / flat_rate) / lr_decay_steps)
+lr_phase_count = [0,0,0]
 
 # Encoder model
 if mconf['encoder_name'] == 'depthcharge':
@@ -151,7 +166,6 @@ for task in header.heads.keys(): header.heads[task].to(device)
 assert hasattr(header, 'name')
 
 # Optimizers
-lr_phase_count = [0,0]
 optencoder = th.optim.Adam(encoder.parameters(), 1e-7)
 
 if config['loadpath'] is not None:
@@ -163,6 +177,7 @@ if config['loadpath'] is not None:
     print(result)
     opt_file_name = U.find_file('opt_encopt', loadpath)
     U.load_optimizer_state(optencoder, opt_file_name, device)
+    #optencoder.param_groups[-1]['lr'] = config['lr']
     
     # Head(s)
     for task in config['tasks']:
