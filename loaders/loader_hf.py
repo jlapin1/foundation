@@ -122,15 +122,13 @@ class LoaderHF:
         # Scratch directory
         if 'scratch' in kwargs.keys():
             if kwargs['scratch']['use']:
-                pth = kwargs['scratch']['path']
-                if os.path.exists(pth):
-                    # Change the dataset paths
-                    dataset_path = {
-                        key: pth + dataset_path[key].split("/")[-1]  
-                        for key in dataset_path
-                    }
-                else:
-                    print("Scratch directory not found. Using original paths.")
+                train_specifier = dataset_path['train'].split('/')[-1]
+                dataset_path['train'] = os.path.join(kwargs['scratch']['train_path'], train_specifier)
+                val_specifier = dataset_path['val'].split('/')[-1]
+                dataset_path['val'] = os.path.join(kwargs['scratch']['val_path'], val_specifier)
+
+        for key, path in dataset_path.items():
+            assert os.path.exists(os.path.split(path)[0]), f"{path} for {key} set does not exist."
 
         # Dictionary
         if dictionary_path is not None:

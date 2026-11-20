@@ -18,6 +18,7 @@ loader:
     #- instrument # V2
   val_steps: 100
   scratch:
-    use: False
-    path: /media/storage/scratch/pretrain/
+    use: True
+    train_path: /localscratch/tempjl/MassiveKB
+    val_path: /localscratch/tempjl/kingdoms
   custom:

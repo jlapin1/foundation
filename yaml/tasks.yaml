@@ -21,7 +21,7 @@ Data2Vec:
     steps: 500000
 Contrastive:
   peptide_encoder_dic:
-    depth: 3
+    depth: 6
 #nary_ab:
 #  buckets: 3
 #  freq: 0.15

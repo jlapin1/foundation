@@ -81,4 +81,3 @@ header_dict:
     Data2Vec:
       depth: 4
     Contrastive:
-      depth: 3
