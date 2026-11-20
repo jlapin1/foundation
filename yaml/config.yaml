@@ -32,13 +32,13 @@ nn_eval:
   query_batch_size: 2048
 
 # Logging
-log_wandb: True
+log_wandb: False
 wandb_project: foundation
 wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: True
+svwts: False
 svfreq: 1800
 svgrad: False
 debug: False

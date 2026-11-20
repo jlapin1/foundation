@@ -7,10 +7,9 @@ from models.peptide_encoder import PeptideEncoder
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class Contrastive(Task):
-    def __init__(self, peptide_encoder_dic, **kwargs):
+    def __init__(self, peptide_encoder_dic, max_scale=100, init_temperature=0.07, **kwargs):
         super().__init__('both')
-        self.max_log_scale = math.log(100.0)
-        init_temperature = 0.07
+        self.max_log_scale = math.log(max_scale)
         init_log_scale = math.log(1.0 / init_temperature)
         self.log_scale = init_log_scale
         
@@ -58,17 +57,6 @@ class Contrastive(Task):
 
         return loss
 
-    def rectify_target_for_looped(self, prediction):
-        bs = self.target.shape[0]
-        multiple = prediction.shape[0] // self.target.shape[0]
-        weight = 1
-        if multiple > 1:
-            self.target = self.target.repeat(multiple, 1, 1).reshape(-1, self.target.shape[-1])
-            #weight = torch.ones(multiple, device=prediction.device, dtype=torch.float32) / (multiple-1)
-            #weight[-1] = 1
-            #weight = weight[:,None].tile([1, bs]).reshape(-1,)
-        return weight
-    
     def on_train_step_end(self, **kwargs):
         self.opt.step()
         self.opt.param_groups[-1]['lr'] = kwargs['opt'].param_groups[-1]['lr']

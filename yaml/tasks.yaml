@@ -20,6 +20,8 @@ Data2Vec:
     decay_e: 0.9999
     steps: 500000
 Contrastive:
+  max_scale: 100
+  init_temperature: 0.07
   peptide_encoder_dic:
     depth: 6
 #nary_ab:
