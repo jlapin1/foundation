@@ -29,6 +29,16 @@ encoder_dict:
   loop_style: one
   embed_loop_iter: True
   inject_input: False
+peptide_encoder_dict:
+  running_units: 512
+  depth: 9
+  d: 64
+  h: 8
+  ffn_multiplier: 2
+  prenorm: True
+  use_charge: False
+  class_token: False
+  dropout: 0.1
 
 header_dict:
   in_units: 256
@@ -81,3 +91,4 @@ header_dict:
     Data2Vec:
       depth: 4
     Contrastive:
+    SimCSE:

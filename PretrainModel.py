@@ -113,6 +113,7 @@ if mconf['encoder_dict']['class_token']:
 ################################################################################
 
 from models.encoder import Encoder
+from models.peptide_encoder import SimCSEEncoder
 #from models.depthcharge.SpectrumTransformerEncoder import dc_encoder
 from models.heads import Header
 from utils import *
@@ -150,7 +151,11 @@ lr_alpha = np.exp(np.log(end_rate / flat_rate) / lr_decay_steps)
 lr_phase_count = [0,0,0]
 
 # Encoder model
-if mconf['encoder_name'] == 'depthcharge':
+if 'SimCSE' in config['tasks']:
+    print("Using Peptide encoder")
+    encoder_dic = mconf['peptide_encoder_dict']
+    encoder = SimCSEEncoder(**encoder_dic)
+elif mconf['encoder_name'] == 'depthcharge':
     print("Using Depthcharge encoder")
     encoder = dc_encoder(sequence_length=config['max_peaks'])
 else:

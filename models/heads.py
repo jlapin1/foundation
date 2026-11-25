@@ -15,12 +15,12 @@ class DummyOpt:
         pass
 
 class DummyModel:
-    def __init__(self):
-        pass
+    def __init__(self, class_token=True):
+        self.class_token = class_token
     def to(self, *args, **kwargs):
         pass
     def __call__(self, emb, **kwargs):
-        return emb[:, 0]
+        return emb[:, 0] if self.class_token else emb
 
 class ClassifierHead(nn.Module):
     # Outputs a desired number (num_classes) of classes
@@ -281,7 +281,10 @@ class Header(nn.Module):
             self.heads['Data2Vec'] = Data2VecPredictor(**dic, in_units=IU)
 
         if "Contrastive" in head_dic.keys():
-            self.heads['Contrastive'] = DummyModel()
+            self.heads['Contrastive'] = DummyModel(class_token=True)
+
+        if "SimCSE" in head_dic.keys():
+            self.heads['SimCSE'] = DummyModel(class_token=False)
 
         self.opts = {}
         for key in self.heads.keys():

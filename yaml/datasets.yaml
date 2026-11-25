@@ -1,10 +1,10 @@
 loader:
   dataset_path: 
-    train: /cmnfs/data/proteomics/foundational_model/MassiveKB/parquet/processed/*train*parquet
-    val: /cmnfs/data/proteomics/foundational_model/kingdoms/parquet/retrieval/kingdoms_retrieval_10k.parquet
-    test: /cmnfs/data/proteomics/foundational_model/kingdoms/parquet/retrieval/kingdoms_retrieval_10k.parquet
+    train: /global/hdd/compms01/foundation/MassiveKB/parquet/processed/*train*parquet
+    val: /global/hdd/compms01/foundation/retrieval/kingdoms_retrieval_10k.parquet
+    test: /global/hdd/compms01/foundation/retrieval/kingdoms_retrieval_10k.parquet
   path_extension:
-  dictionary_path: /cmnfs/data/proteomics/foundational_model/MassiveKB/dictionary.tsv
+  dictionary_path: /global/hdd/compms01/foundation/MassiveKB/dictionary.tsv
   pep_length: [0, 40]
   top_pks: 100
   buffer_size: 10000
@@ -18,7 +18,7 @@ loader:
     #- instrument # V2
   val_steps: 100
   scratch:
-    use: True
+    use: False
     train_path: /localscratch/tempjl/MassiveKB
     val_path: /localscratch/tempjl/kingdoms
   custom:

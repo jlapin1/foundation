@@ -30,7 +30,7 @@ class PeptideEncoder(nn.Module):
         num_methods=None,
         d=64,
         h=8,
-        ffn_mult=2,
+        ffn_multiplier=2,
         dropout=0,
         alphabet=False,
         rotation_matrix=False,
@@ -98,7 +98,7 @@ class PeptideEncoder(nn.Module):
         }
         ffn_dict = {
             'indim': running_units,
-            'unit_multiplier': ffn_mult,
+            'unit_multiplier': ffn_multiplier,
             'dropout': dropout,
             'alphabet': alphabet,
         }
@@ -126,6 +126,9 @@ class PeptideEncoder(nn.Module):
         self.global_step = nn.Parameter(th.tensor(0), requires_grad=False)
 
         self.apply(model_init)
+
+    def total_params(self):
+        return sum([m.numel() for m in self.parameters() if m.requires_grad])
 
     def Precursors(self, charge, ce, method):
         lst = []
@@ -196,6 +199,17 @@ class PeptideEncoder(nn.Module):
         out = self.final(out)
 
         return out
+
+class SimCSEEncoder(PeptideEncoder):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+    def pool(self, features):
+        return features.mean(1)
+
+    def forward(self, *args, **kwargs):
+        out = super().forward(*args, **kwargs)
+        return {'emb': self.pool(out)}
 
 def PeptideEncoderModel(
     tokens,

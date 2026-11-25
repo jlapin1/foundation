@@ -14,7 +14,8 @@ tasks:
   #- VAE
   #- JEPA
   #- Data2Vec
-  - Contrastive
+  #- Contrastive
+  - SimCSE
 
 # Downstream evaluation
 steps_per_report: 15000

@@ -24,6 +24,8 @@ Contrastive:
   init_temperature: 0.07
   peptide_encoder_dic:
     depth: 6
+SimCSE:
+  temp: 0.05
 #nary_ab:
 #  buckets: 3
 #  freq: 0.15
