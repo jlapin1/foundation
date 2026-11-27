@@ -201,15 +201,22 @@ class PeptideEncoder(nn.Module):
         return out
 
 class SimCSEEncoder(PeptideEncoder):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, null_token, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.NT = null_token
 
-    def pool(self, features):
-        return features.mean(1)
+    def pool(self, features, *args, **kwargs):
+        intseq = kwargs['intseq']
+        bs, sl = intseq.shape
+        peptide_length = (intseq != self.NT).sum(1)
+        sequence_mask = th.arange(sl, device=intseq.device)[None].tile([bs, 1]) < peptide_length[:,None]
+        masked_features = features * sequence_mask[...,None]
+        out = masked_features.sum(1) / (peptide_length[:,None] + 1e-9)
+        return out
 
     def forward(self, *args, **kwargs):
         out = super().forward(*args, **kwargs)
-        return {'emb': self.pool(out)}
+        return {'emb': self.pool(out, *args, **kwargs)}
 
 def PeptideEncoderModel(
     tokens,

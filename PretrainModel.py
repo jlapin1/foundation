@@ -118,12 +118,6 @@ from models.peptide_encoder import SimCSEEncoder
 from models.heads import Header
 from utils import *
 
-def turn_grad_on(encoder_model, grad_vector=None):
-    if grad_vector == None:
-        grad_vector = [True for m in encoder_model.parameters()]
-    for parm, needs_grad in zip(encoder_model.parameters(), grad_vector):
-        parm.requires_grad = needs_grad
-
 def update_lr():
     curlr = optencoder.param_groups[-1]['lr']
     if config['lr']['warmup_steps'] > lr_phase_count[0]:
@@ -154,7 +148,9 @@ lr_phase_count = [0,0,0]
 if 'SimCSE' in config['tasks']:
     print("Using Peptide encoder")
     encoder_dic = mconf['peptide_encoder_dict']
-    encoder = SimCSEEncoder(**encoder_dic)
+    config['nn_eval']['execute']=False
+    config['dnv_eval']['execute']=False
+    encoder = SimCSEEncoder(L.amod_dic['X'], **encoder_dic)
 elif mconf['encoder_name'] == 'depthcharge':
     print("Using Depthcharge encoder")
     encoder = dc_encoder(sequence_length=config['max_peaks'])
@@ -205,7 +201,7 @@ else:
     save_path = None
 
 ################################################################################
-#                                    Loss                                      #
+#                                   Tasks                                      #
 ################################################################################
 
 import tasks
@@ -246,84 +242,9 @@ loss_spec = " ".join(['%s: %%7.5f'%task_name for task_name in T.keys()])
 #                           Downstream evaluation                              #
 ################################################################################
 
-################################################################################
-#                    denovo_base evaluation (AR sequencing)                    #
-################################################################################
-
-def denovo_base_eval(encoder, svdir='./denovo_eval/', freeze_encoder=True):
-    """
-    Snapshot `encoder`'s current weights into denovo_base's DenovoArObj
-    (autoregressive de novo sequencing model) and train/evaluate it for 1
-    epoch, as a sanity check on the encoder currently being pretrained.
-
-    denovo_base (./denovo_base/) is a separate, standalone repo that expects
-    to own the bare `models`/`utils` module names when it imports itself.
-    Since this script already has its own `models`/`utils` loaded under those
-    same names, they're stashed out of sys.modules for the duration of the
-    import so denovo_base's copies don't clobber them.
-    """
-    import sys
-    import importlib
-    import gc
-    
-    needs_grad = [m.requires_grad for m in encoder.parameters()]
-    root = os.path.dirname(os.path.abspath(__file__))
-    denovo_base_dir = os.path.join(root, "denovo_base")
-    collide = lambda name: name == 'models' or name.startswith('models.') or name == 'utils'
-
-    stashed = {name: sys.modules.pop(name) for name in list(sys.modules) if collide(name)}
-    sys.path.insert(0, denovo_base_dir)
-    try:
-        model_runners = importlib.import_module("denovo_base.models.model_runners")
-        dnconfig['freeze_encoder'] = dnconfig['freeze_encoder']#freeze_encoder
-        rddir = svdir if dnconfig['prev_wts'] else None
-        DS = model_runners.DenovoArObj(dnconfig, svdir=svdir, rddir=rddir, encoder_model=encoder)
-        # Insert a snapshot of the current encoder's weights (a copy, so this
-        # evaluation can't perturb the encoder actually being pretrained)
-        DS.model.encoder.load_state_dict(encoder.state_dict())
-
-        out = DS.TrainEval()
-    finally:
-        sys.path.remove(denovo_base_dir)
-        for name in [n for n in sys.modules if collide(n)]:
-            del sys.modules[name]
-        sys.modules.update(stashed)
-        del DS.data.dataloader['train']
-        del DS.data.dataloader['test']
-        gc.collect()
-        turn_grad_on(encoder, grad_vector=needs_grad)
-
-    #print("<PMCOMMENT> denovo_base 1-epoch evaluation:")
-    #print("\n".join(lines))
-    return out[-1]
-
-################################################################################
-#                    nearest-neighbor evaluation (encoder embeddings)          #
-################################################################################
-
-import nn_eval
-
-def nearest_neighbor_eval(encoder, svdir='./', dset='val', write_every=False):
-    """
-    Encode the held-out test set with `encoder`'s current weights and, for
-    each spectrum, write its top-n nearest neighbors (by pooled embedding
-    similarity) to a parquet file under `svdir`/nn_eval/.
-    """
-    cfg = config['nn_eval']
-    outdir = os.path.join(svdir, 'nn_eval')
-    os.makedirs(outdir, exist_ok=True)
-    if not write_every:
-        for file in glob(os.path.join(outdir, "*.parquet")): os.remove(file)
-    output_path = os.path.join(outdir, "step_%d.parquet" % encoder.global_step.item())
-
-    out = nn_eval.evaluate_similarity(
-        encoder, L, output_path,
-        top_n=cfg['top_n'], pooling=cfg['pooling'], metric=cfg['metric'],
-        query_batch_size=cfg['query_batch_size'],
-    )
-    if config['log_wandb']: wandb.log({'nn_frac': np.mean(out)})
-
-    return output_path
+# Evaluation code lives in eval/ (named imports only: `import eval` would
+# shadow the builtin eval() used to build the tasks above).
+from eval.runners import denovo_base_eval, embedding_eval
 
 ################################################################################
 #                                  Training                                    #
@@ -418,13 +339,12 @@ def train(epochs=1, runlen=50, svfreq=3600, save_path=None):
     # First report
     if config['first_report']['pretrain_execute'] | config['first_report']['only_dnv']:
         if config['dnv_eval']['execute'] | config['first_report']['only_dnv']:
-            eval_out = denovo_base_eval(encoder, svdir=svdir)
+            eval_out = denovo_base_eval(encoder, dnconfig, svdir=svdir)
             if config['first_report']['only_dnv']: sys.exit()
             eval_out = dict(zip(['aa_recall', 'peptide'], map(eval_out.get, ['aa_recall', 'peptide'])))
             if config['log_wandb']:
                 wandb.log({'global_step': encoder.global_step.item()} | eval_out)
-        if config['nn_eval']['execute'] and 'val' in L.dataloader:
-            nearest_neighbor_eval(encoder, svdir=svdir)
+        embedding_eval(encoder, config, L, svdir=svdir)
 
     # Train
     svtime = time()
@@ -490,14 +410,14 @@ def train(epochs=1, runlen=50, svfreq=3600, save_path=None):
             # Run evaluation and save training_loss
             if encoder.global_step % config['steps_per_report'] == 0:
                 if config['dnv_eval']['execute']:
-                    eval_out = denovo_base_eval(encoder)
+                    eval_out = denovo_base_eval(encoder, dnconfig)
                     eval_out = dict(zip(['aa_recall', 'peptide'], map(eval_out.get, ['aa_recall', 'peptide'])))
                     sys.stdout.write(f"\rEvaluation @ Global step={encoder.global_step.item()}: aa={eval_out['aa_recall']}, peptide={eval_out['peptide']}\n")
                     if config['log_wandb']:
                         wandb.log({'global_step': encoder.global_step.item()} | eval_out)
-                if config['nn_eval']['execute']:
-                    nn_path = nearest_neighbor_eval(encoder, svdir=svdir)
-                    sys.stdout.write(f"\rWrote nearest-neighbor eval to {nn_path}\n")
+                eval_path = embedding_eval(encoder, config, L, svdir=svdir)
+                if eval_path is not None:
+                    sys.stdout.write(f"\rWrote embedding eval to {eval_path}\n")
                 loss_list = []
                 
             start_load = time()

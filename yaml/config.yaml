@@ -4,7 +4,7 @@ epochs: 50
 batch_size: 100
 lr:
   warmup_steps: 20000
-  flat_rate: 2e-4
+  flat_rate: 1e-5
   flat_steps: 0
   end_rate: 1e-5
   decay_steps: 3000000
@@ -18,22 +18,28 @@ tasks:
   - SimCSE
 
 # Downstream evaluation
-steps_per_report: 15000
+steps_per_report: 1000
 first_report:
-  pretrain_execute: False
+  pretrain_execute: True
   only_dnv: False
   loadpath: # For continuing from previous denovo run
 dnv_eval:
   execute: False
 nn_eval:
-  execute: True
+  execute: False
   top_n: 10
   pooling: mean
   metric: cosine
   query_batch_size: 2048
+pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE)
+  execute: True
+  max_peptides: 5000 # subsample unique val peptides (cost is ~N^2); null = all
+  top_k: 10
+  query_batch_size: 128 # queries per block; memory ~ this * N * max_len * 4 bytes
+  seed: 0
 
 # Logging
-log_wandb: False
+log_wandb: True
 wandb_project: foundation
 wandb_entity: joellapin
 
