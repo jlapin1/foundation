@@ -150,7 +150,8 @@ if 'SimCSE' in config['tasks']:
     encoder_dic = mconf['peptide_encoder_dict']
     config['nn_eval']['execute']=False
     config['dnv_eval']['execute']=False
-    encoder = SimCSEEncoder(L.amod_dic['X'], **encoder_dic)
+    encoder = SimCSEEncoder(L.amod_dic, **encoder_dic)
+    mask_token = encoder.dictionary['<MASK>']
 elif mconf['encoder_name'] == 'depthcharge':
     print("Using Depthcharge encoder")
     encoder = dc_encoder(sequence_length=config['max_peaks'])

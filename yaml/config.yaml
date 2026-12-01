@@ -20,7 +20,7 @@ tasks:
 # Downstream evaluation
 steps_per_report: 1000
 first_report:
-  pretrain_execute: True
+  pretrain_execute: False
   only_dnv: False
   loadpath: # For continuing from previous denovo run
 dnv_eval:

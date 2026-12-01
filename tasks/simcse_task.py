@@ -6,13 +6,19 @@ import numpy as np
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class SimCSE(Task):
-    def __init__(self, temp: float=0.05, **kwargs):
+    def __init__(self, mask_token, temp: float=0.05, mask_rate=0, **kwargs):
         super().__init__('both')
-        self.temp = temp    
+        self.mask_token = mask_token
+        self.temp = temp
+        self.mask_rate = mask_rate
     
     def inptarg(self, batch):
         # Double batch
         intseq = torch.cat([batch['intseq'], batch['intseq']], dim=0)
+        if self.mask_rate > 0:
+            rand = torch.rand_like(intseq.float())
+            rand[intseq == self.mask_token - 1] = 1.0
+            intseq[rand < self.mask_rate] = self.mask_token
         inp = {
             'intseq': intseq,
         }

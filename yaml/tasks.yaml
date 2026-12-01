@@ -26,6 +26,7 @@ Contrastive:
     depth: 6
 SimCSE:
   temp: 0.001
+  mask_rate: 0.05
 #nary_ab:
 #  buckets: 3
 #  freq: 0.15
