@@ -509,5 +509,5 @@ class Encoder(nn.Module):
         #    other = list(tail_input.split(x.shape[0], 0))
         #    final = other.pop(-1)
         
-        return {'emb': final}
+        return {'emb': final, 'all': output_['all']}
 

@@ -111,7 +111,7 @@ class Data2Vec(Task):
         loss = ((self.target - prediction[:, -self.SL:])*self.mask[...,None]).square().reshape(BS, -1).sum(-1) / (self.mask.sum(-1)*UNITS+1e-7)
         return loss
 
-    def on_train_step_end(self):
+    def on_train_step_end(self, *args, **kwargs):
         self.ema.update()
 
     def on_save(self, save_directory, remark):

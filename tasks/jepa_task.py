@@ -133,7 +133,7 @@ class JEPA(Task):
         loss = (self.targets - prediction).square().reshape(prediction.shape[0], -1).mean(-1)
         return loss
 
-    def on_train_step_end(self):
+    def on_train_step_end(self, *args, **kwargs):
         self.ema.update()
 
     def on_save(self, save_directory, remark):

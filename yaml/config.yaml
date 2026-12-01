@@ -11,12 +11,12 @@ lr:
 max_steps: 1e10
 tasks:
   #- NaryTask
-  #- VAE
+  - VAE
   #- JEPA
   #- Data2Vec
   #- Contrastive
   #- SimCSE
-  - PeptideMLM
+  #- PeptideMLM
 
 # Downstream evaluation
 steps_per_report: 15000
@@ -27,7 +27,7 @@ first_report:
 dnv_eval:
   execute: False
 nn_eval:
-  execute: False
+  execute: True
   top_n: 10
   pooling: mean
   metric: cosine
@@ -40,13 +40,13 @@ pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE
   seed: 0
 
 # Logging
-log_wandb: True
+log_wandb: False
 wandb_project: foundation
 wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: True
+svwts: False
 svfreq: 1800
 svgrad: False
 debug: False
