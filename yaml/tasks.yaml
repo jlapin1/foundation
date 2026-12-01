@@ -27,6 +27,10 @@ Contrastive:
 SimCSE:
   temp: 0.001
   mask_rate: 0.05
+PeptideMLM:
+  mask_rate: 0.15 # fraction of residues selected for prediction
+  random_rate: 0.1 # of selected: replaced by a random residue
+  keep_rate: 0.1 # of selected: left unchanged (rest -> <MASK>)
 #nary_ab:
 #  buckets: 3
 #  freq: 0.15

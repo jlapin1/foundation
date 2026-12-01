@@ -208,6 +208,20 @@ class PLClassifierHead(nn.Module):
         logits = th.einsum('ab,cb->ac', Q, K)
         return logits
 
+class MLMHead(nn.Module):
+    # BERT-style token prediction head: per-token features -> vocabulary logits
+    def __init__(self, in_units, num_classes, penult_units=512):
+        super(MLMHead, self).__init__()
+        self.penult = nn.Sequential(
+            nn.Linear(in_units, penult_units),
+            nn.GELU(),
+            nn.LayerNorm(penult_units),
+        )
+        self.final = nn.Linear(penult_units, num_classes)
+
+    def forward(self, emb):
+        return self.final(self.penult(emb)) # bs, seq_len, num_classes
+
 class Header(nn.Module):
     def __init__(self, 
                  head_dic,
@@ -285,6 +299,10 @@ class Header(nn.Module):
 
         if "SimCSE" in head_dic.keys():
             self.heads['SimCSE'] = DummyModel(class_token=False)
+
+        if "PeptideMLM" in head_dic.keys():
+            dic = head_dic['PeptideMLM']
+            self.heads['PeptideMLM'] = MLMHead(**dic, in_units=IU)
 
         self.opts = {}
         for key in self.heads.keys():

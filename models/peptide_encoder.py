@@ -217,8 +217,13 @@ class SimCSEEncoder(PeptideEncoder):
         out = masked_features.sum(1) / (peptide_length[:,None] + 1e-9)
         return out
 
-    def forward(self, *args, **kwargs):
+    def forward(self, *args, pool=True, **kwargs):
+        """pool=True: one mean-pooled vector per peptide (SimCSE, pep_eval).
+        pool=False: per-residue features (bs, seq_len, units), class token
+        stripped, for token-level objectives such as PeptideMLM."""
         out = super().forward(*args, **kwargs)
+        if not pool:
+            return {'emb': out[:, 1:] if self.use_class_token else out}
         return {'emb': self.pool(out, *args, **kwargs)}
 
 if __name__ == '__main__':

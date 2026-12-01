@@ -85,9 +85,21 @@ if 'Contrastive' in config['tasks']:
 #header_dict['tasks']['hidden_spectrum']['bins'] = config['max_peaks']
 # hidden charge needs max charge to set the number of classes
 #header_dict['tasks']['hidden_charge']['num_classes'] = tc['hidden_charge']['max_charge']
-header_dict = {task: header_dict['tasks'][task] for task in config['tasks']}
-# pass encoder_dict's running_units to header_dict as in_units
-header_dict['in_units'] = mconf['encoder_dict']['running_units']
+# Peptide-encoder pretraining tasks (input is the peptide sequence, not a spectrum)
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM']
+peptide_pretraining = any(task in PEPTIDE_TASKS for task in config['tasks'])
+if peptide_pretraining:
+    assert all(task in PEPTIDE_TASKS for task in config['tasks']), \
+        f"Peptide tasks {PEPTIDE_TASKS} cannot be mixed with spectrum tasks"
+if 'PeptideMLM' in config['tasks']:
+    # Predict real residues only: every token before the padding token 'X'
+    header_dict['tasks']['PeptideMLM']['num_classes'] = L.amod_dic['X']
+header_dict = {task: header_dict['tasks'][task] or {} for task in config['tasks']}
+# pass the encoder's running_units to header_dict as in_units
+header_dict['in_units'] = (
+    mconf['peptide_encoder_dict']['running_units'] if peptide_pretraining else
+    mconf['encoder_dict']['running_units']
+)
 
 dnconfig['encoder_dict'] = {**mconf['encoder_dict'], 'empty': False}
 dnconfig['top_peaks'] = config['max_peaks']
@@ -145,7 +157,7 @@ lr_alpha = np.exp(np.log(end_rate / flat_rate) / lr_decay_steps)
 lr_phase_count = [0,0,0]
 
 # Encoder model
-if 'SimCSE' in config['tasks']:
+if peptide_pretraining:
     print("Using Peptide encoder")
     encoder_dic = mconf['peptide_encoder_dict']
     config['nn_eval']['execute']=False

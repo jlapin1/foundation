@@ -130,7 +130,7 @@ def peptide_similarity_eval(encoder, config, loader, svdir='./', write_every=Fal
 
 def embedding_eval(encoder, config, loader, svdir='./'):
     """Dispatch to the evaluation that matches the encoder being pretrained."""
-    if 'SimCSE' in config['tasks']:
+    if any(task in ['SimCSE', 'PeptideMLM'] for task in config['tasks']):
         if config['pep_eval']['execute']:
             return peptide_similarity_eval(encoder, config, loader, svdir=svdir)
     elif config['nn_eval']['execute'] and 'val' in loader.dataloader:

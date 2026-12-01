@@ -4,7 +4,7 @@ epochs: 50
 batch_size: 100
 lr:
   warmup_steps: 20000
-  flat_rate: 1e-5
+  flat_rate: 1e-4
   flat_steps: 0
   end_rate: 1e-5
   decay_steps: 3000000
@@ -15,10 +15,11 @@ tasks:
   #- JEPA
   #- Data2Vec
   #- Contrastive
-  - SimCSE
+  #- SimCSE
+  - PeptideMLM
 
 # Downstream evaluation
-steps_per_report: 1000
+steps_per_report: 15000
 first_report:
   pretrain_execute: False
   only_dnv: False
@@ -31,7 +32,7 @@ nn_eval:
   pooling: mean
   metric: cosine
   query_batch_size: 2048
-pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE)
+pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE / PeptideMLM)
   execute: True
   max_peptides: 5000 # subsample unique val peptides (cost is ~N^2); null = all
   top_k: 10
@@ -45,7 +46,7 @@ wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: False
+svwts: True
 svfreq: 1800
 svgrad: False
 debug: False

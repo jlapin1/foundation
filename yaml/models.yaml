@@ -92,3 +92,5 @@ header_dict:
       depth: 4
     Contrastive:
     SimCSE:
+    PeptideMLM:
+      penult_units: 512
