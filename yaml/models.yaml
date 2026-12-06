@@ -37,7 +37,7 @@ peptide_encoder_dict:
   ffn_multiplier: 2
   prenorm: True
   use_charge: False
-  class_token: False
+  class_token: True
   dropout: 0.1
 
 header_dict:
@@ -94,3 +94,12 @@ header_dict:
     SimCSE:
     PeptideMLM:
       penult_units: 512
+    PepVAE:
+      latent_dim: 512
+      running_units: 256
+      depth: 3
+      d: 64
+      h: 8
+      ffn_multiplier: 2
+      max_len: 100
+      learned_start: True

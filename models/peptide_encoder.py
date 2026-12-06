@@ -209,22 +209,25 @@ class SimCSEEncoder(PeptideEncoder):
         super().__init__(*args, **kwargs)
 
     def pool(self, features, *args, **kwargs):
-        intseq = kwargs['intseq']
-        bs, sl = intseq.shape
-        peptide_length = (intseq != self.NT).sum(1)
-        sequence_mask = th.arange(sl, device=intseq.device)[None].tile([bs, 1]) < peptide_length[:,None]
-        masked_features = features * sequence_mask[...,None]
-        out = masked_features.sum(1) / (peptide_length[:,None] + 1e-9)
+        if self.use_class_token:
+            out = features[:,0]
+        else:
+            intseq = kwargs['intseq']
+            bs, sl = intseq.shape
+            peptide_length = (intseq != self.NT).sum(1)
+            sequence_mask = th.arange(sl, device=intseq.device)[None].tile([bs, 1]) < peptide_length[:,None]
+            masked_features = features * sequence_mask[...,None]
+            out = masked_features.sum(1) / (peptide_length[:,None] + 1e-9)
         return out
 
     def forward(self, *args, pool=True, **kwargs):
         """pool=True: one mean-pooled vector per peptide (SimCSE, pep_eval).
         pool=False: per-residue features (bs, seq_len, units), class token
-        stripped, for token-level objectives such as PeptideMLM."""
+        stripped, for token-level objectives such as PeptideMLM.
+        pool='class': the class-token vector (bs, units), e.g. for PepVAE."""
         out = super().forward(*args, **kwargs)
-        if not pool:
-            return {'emb': out[:, 1:] if self.use_class_token else out}
-        return {'emb': self.pool(out, *args, **kwargs)}
+        out = {'emb': self.pool(out, *args, **kwargs) if pool else out}
+        return out
 
 if __name__ == '__main__':
     model = PeptideEncoder(running_units=512, tokens=28, max_charge=8)

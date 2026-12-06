@@ -67,6 +67,7 @@ class PeptideMLM(Task):
 
     def loss(self, prediction):
         # prediction: (bs, seq_len, num_classes)
+        #prediction = prediction[:,1:]
         logits = prediction[self.selected]
         loss = F.cross_entropy(logits.float(), self.targets, reduction='none')
         with torch.no_grad():

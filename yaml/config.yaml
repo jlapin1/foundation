@@ -16,7 +16,8 @@ tasks:
   #- Data2Vec
   #- Contrastive
   #- SimCSE
-  - PeptideMLM
+  #- PeptideMLM
+  - PepVAE
 
 # Downstream evaluation
 steps_per_report: 15000
@@ -40,13 +41,13 @@ pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE
   seed: 0
 
 # Logging
-log_wandb: False
+log_wandb: True
 wandb_project: foundation
 wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: False
+svwts: True
 svfreq: 1800
 svgrad: False
 debug: False

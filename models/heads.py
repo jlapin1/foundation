@@ -304,6 +304,11 @@ class Header(nn.Module):
             dic = head_dic['PeptideMLM']
             self.heads['PeptideMLM'] = MLMHead(**dic, in_units=IU)
 
+        if "PepVAE" in head_dic.keys():
+            from .pep_vae_decoder import PepVAEDecoder
+            dic = head_dic['PepVAE']
+            self.heads['PepVAE'] = PepVAEDecoder(**dic, in_units=IU)
+
         self.opts = {}
         for key in self.heads.keys():
             try:

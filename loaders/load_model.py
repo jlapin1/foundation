@@ -29,7 +29,7 @@ def create_loader(load_dict=None, train_dataset=None, val_dataset=None, top_pks=
 
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a
 # spectrum). Must match PEPTIDE_TASKS in PretrainModel.py.
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM']
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE']
 
 def _load_yaml(directory, name):
     with open(os.path.join(directory, "yaml", name), 'r') as stream:
@@ -109,6 +109,9 @@ def load_header(directory):
     if 'PeptideMLM' in config['tasks']:
         # Predict real residues only: every token before the padding token 'X'
         header_dict['tasks']['PeptideMLM']['num_classes'] = load_dictionary(directory)['X']
+    if 'PepVAE' in config['tasks']:
+        # Predict real residues + padding/stop token 'X'
+        header_dict['tasks']['PepVAE']['num_classes'] = load_dictionary(directory)['X'] + 1
 
     header_dict = {task: header_dict['tasks'][task] or {} for task in config['tasks']}
     header_dict['in_units'] = (

@@ -86,7 +86,7 @@ if 'Contrastive' in config['tasks']:
 # hidden charge needs max charge to set the number of classes
 #header_dict['tasks']['hidden_charge']['num_classes'] = tc['hidden_charge']['max_charge']
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a spectrum)
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM']
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE']
 peptide_pretraining = any(task in PEPTIDE_TASKS for task in config['tasks'])
 if peptide_pretraining:
     assert all(task in PEPTIDE_TASKS for task in config['tasks']), \
@@ -94,6 +94,10 @@ if peptide_pretraining:
 if 'PeptideMLM' in config['tasks']:
     # Predict real residues only: every token before the padding token 'X'
     header_dict['tasks']['PeptideMLM']['num_classes'] = L.amod_dic['X']
+if 'PepVAE' in config['tasks']:
+    assert mconf['peptide_encoder_dict']['class_token'], "PepVAE needs peptide_encoder_dict.class_token=True"
+    # Predict real residues + padding/stop token 'X'
+    header_dict['tasks']['PepVAE']['num_classes'] = L.amod_dic['X'] + 1
 header_dict = {task: header_dict['tasks'][task] or {} for task in config['tasks']}
 # pass the encoder's running_units to header_dict as in_units
 header_dict['in_units'] = (
