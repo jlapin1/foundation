@@ -1,7 +1,7 @@
 loader:
   dataset_path: 
     train: /global/hdd/compms01/foundation/MassiveKB/parquet/processed/*train*parquet
-    val: /global/hdd/compms01/foundation/retrieval/kingdoms_retrieval_10k.parquet
+    val: /global/hdd/compms01/foundation/MassiveKB/parquet/dessecorp/mkb_uniq_lav_40k.parquet
     test: /global/hdd/compms01/foundation/retrieval/kingdoms_retrieval_10k.parquet
   path_extension:
   dictionary_path: /global/hdd/compms01/foundation/MassiveKB/dictionary.tsv

@@ -23,7 +23,8 @@ def model_init(module):
             module.class_token = nn.init.normal_(module.class_token, 0.0, 1.0)
 
 class PeptideEncoder(nn.Module):
-    def __init__(self,
+    def __init__(
+        self,
         running_units=256,
         tokens=30,
         max_charge=8,
@@ -44,6 +45,7 @@ class PeptideEncoder(nn.Module):
         use_method=False,
         use_instrument=False,
         class_token=True,
+        mask_null=False,
     ):
         super(PeptideEncoder, self).__init__()
         self.use_charge = use_charge
@@ -53,6 +55,7 @@ class PeptideEncoder(nn.Module):
         self.depth = depth
         self.h = h
         self.use_class_token = class_token
+        self.mask_null = mask_null
 
         # Positional information
         arng = th.arange(0, 100, 1, dtype=th.float32)
@@ -176,14 +179,27 @@ class PeptideEncoder(nn.Module):
 
         return tensor, ce_emb
 
-    def forward(self, 
+    def create_mask(self, intseq):
+        bs, sl = intseq.shape
+        if hasattr(self, 'NT') and self.mask_null:
+            mask = 9e9 * (intseq == self.NT)
+            if self.use_class_token:
+                prepend = th.zeros(bs, 1, device=intseq.device)
+                mask = th.cat([prepend, mask], dim=1)
+                return mask
+        else:
+            return None
+
+    def forward(
+        self,
         intseq, 
         charge=None, 
         energy=None, 
         method=None, 
         instrument=None, 
-        return_softmax=False
+        return_softmax=False,
     ):
+        mask = self.create_mask(intseq)
         sequence = self.sequence_embedding(intseq)
         out = sequence + self.alpha_pos*self.pos[:intseq.shape[1]][None]
 
@@ -192,7 +208,7 @@ class PeptideEncoder(nn.Module):
         
         attention_weights = []
         for layer in self.main:
-            out_ = layer(out, embed_feats=PreEmb)
+            out_ = layer(out, seq_mask=mask, embed_feats=PreEmb)
             out = out_['out']
             if return_softmax:
                 attention_weights.append(out_['other'])

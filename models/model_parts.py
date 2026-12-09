@@ -381,7 +381,7 @@ class TransBlock(nn.Module):
                 return_full=False
     ):
         bs, sl, units = x.shape
-        selfmask = seq_mask if self.is_cross else spec_mask
+        selfmask = seq_mask# if self.is_cross else spec_mask
         
         out = x
         # Embed precursor level information (?)

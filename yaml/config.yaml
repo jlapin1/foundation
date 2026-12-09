@@ -35,7 +35,7 @@ nn_eval:
   query_batch_size: 2048
 pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE / PeptideMLM)
   execute: True
-  max_peptides: 5000 # subsample unique val peptides (cost is ~N^2); null = all
+  max_peptides: 10000 # subsample unique val peptides (cost is ~N^2); null = all
   top_k: 10
   query_batch_size: 128 # queries per block; memory ~ this * N * max_len * 4 bytes
   seed: 0

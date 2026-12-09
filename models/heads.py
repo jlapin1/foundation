@@ -22,6 +22,13 @@ class DummyModel:
     def __call__(self, emb, **kwargs):
         return emb[:, 0] if self.class_token else emb
 
+class SimCSEHead(nn.Module):
+    def __init__(self, in_units):
+        super(SimCSEHead, self).__init__()
+        self.mlp = nn.Linear(in_units, in_units)
+    def forward(self, emb):
+        return self.mlp(emb)
+
 class ClassifierHead(nn.Module):
     # Outputs a desired number (num_classes) of classes
     # - One number for the ENTIRE SPECTRUM if spectrum_wise=False
@@ -298,7 +305,7 @@ class Header(nn.Module):
             self.heads['Contrastive'] = DummyModel(class_token=True)
 
         if "SimCSE" in head_dic.keys():
-            self.heads['SimCSE'] = DummyModel(class_token=False)
+            self.heads['SimCSE'] = SimCSEHead(in_units=IU)
 
         if "PeptideMLM" in head_dic.keys():
             dic = head_dic['PeptideMLM']
