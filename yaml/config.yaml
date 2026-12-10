@@ -17,12 +17,13 @@ tasks:
   #- Contrastive
   #- SimCSE
   #- PeptideMLM
-  - PepVAE
+  #- PepVAE
+  - PepAR
 
 # Downstream evaluation
 steps_per_report: 15000
 first_report:
-  pretrain_execute: False
+  pretrain_execute: True
   only_dnv: False
   loadpath: # For continuing from previous denovo run
 dnv_eval:

@@ -18,6 +18,7 @@ from . import nn_eval, pep_eval
 # Repo root (parent of this eval/ package); denovo_base/ lives here.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR']
 
 def turn_grad_on(encoder_model, grad_vector=None):
     if grad_vector is None:
@@ -130,7 +131,7 @@ def peptide_similarity_eval(encoder, config, loader, svdir='./', write_every=Fal
 
 def embedding_eval(encoder, config, loader, svdir='./'):
     """Dispatch to the evaluation that matches the encoder being pretrained."""
-    if any(task in ['SimCSE', 'PeptideMLM', 'PepVAE'] for task in config['tasks']):
+    if any(task in PEPTIDE_TASKS for task in config['tasks']):
         if config['pep_eval']['execute']:
             return peptide_similarity_eval(encoder, config, loader, svdir=svdir)
     elif config['nn_eval']['execute'] and 'val' in loader.dataloader:

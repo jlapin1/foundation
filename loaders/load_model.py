@@ -29,7 +29,7 @@ def create_loader(load_dict=None, train_dataset=None, val_dataset=None, top_pks=
 
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a
 # spectrum). Must match PEPTIDE_TASKS in PretrainModel.py.
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE']
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR']
 
 def _load_yaml(directory, name):
     with open(os.path.join(directory, "yaml", name), 'r') as stream:
@@ -57,33 +57,39 @@ def load_encoder(directory):
     encoder.dictionary (includes the '<MASK>' token)."""
 
     import utils as U
-
+    
+    # Load the right encoder model
+    main_config = _load_yaml(directory, "config.yaml")
     mconf = _load_yaml(directory, "models.yaml")
     if is_peptide_model(directory):
-        from models.peptide_encoder import SimCSEEncoder
+        from models.peptide_encoder import SimCSEEncoder, PepAREncoder
         print("Using Peptide encoder")
         encoder_dict = mconf['peptide_encoder_dict']
-        encoder = SimCSEEncoder(load_dictionary(directory), **encoder_dict)
+        amod_dict = load_dictionary(directory)
+        if 'PepAR' in main_config['tasks']:
+            encoder_dict['class_token'] = False
+            encoder = PepAREncoder(amod_dict, **encoder_dict)
+        else:
+            encoder = SimCSEEncoder(amod_dict, **encoder_dict)
+        dictionary = encoder.dictionary
     else:
         from models.encoder import Encoder
         print("Using user encoder")
         encoder_dict = mconf['encoder_dict']
         encoder = Encoder(**encoder_dict)
-    #if mconf['encoder_dict']['class_token']:
-    #    args.pooling = 'class_token'
-    #    print("Class token detected --> Pooling method set to class_token")
+        dictionary = None
     encoder.to(device)
     print(f"Total encoder parameters: {encoder.total_params():,}")
 
+    # Restore weights
     print("Loading previous experiment: ", end="")
-    # Encoder
     loadpath = os.path.join(directory, 'weights')
     enc_file_name = U.find_file('model_enc', loadpath)
     result = encoder.load_state_dict(torch.load(enc_file_name, map_location=device))
     print(result)
     encoder.eval()
 
-    return encoder, encoder_dict
+    return encoder, {'model_dict': encoder_dict, 'amod_dict': dictionary}
 
 def load_header(directory):
     import numpy as np
@@ -109,6 +115,10 @@ def load_header(directory):
     if 'PeptideMLM' in config['tasks']:
         # Predict real residues only: every token before the padding token 'X'
         header_dict['tasks']['PeptideMLM']['num_classes'] = load_dictionary(directory)['X']
+    if 'PepAR' in config['tasks']:
+        # X + <EOS> + <SOS>
+        header_dict['tasks']['PepAR']['num_classes'] = L.amod_dic['X'] + 3
+        mconf['peptide_encoder_dict']['class_token'] = False
     if 'PepVAE' in config['tasks']:
         # Predict real residues + padding/stop token 'X'
         header_dict['tasks']['PepVAE']['num_classes'] = load_dictionary(directory)['X'] + 1

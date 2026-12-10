@@ -104,3 +104,5 @@ header_dict:
       ffn_multiplier: 2
       max_len: 100
       learned_start: True
+    PepAR:
+      penult_units: 512

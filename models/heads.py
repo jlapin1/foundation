@@ -316,6 +316,10 @@ class Header(nn.Module):
             dic = head_dic['PepVAE']
             self.heads['PepVAE'] = PepVAEDecoder(**dic, in_units=IU)
 
+        if "PepAR" in head_dic.keys():
+            dic = head_dic['PepAR']
+            self.heads['PepAR'] = MLMHead(**dic, in_units=IU)
+
         self.opts = {}
         for key in self.heads.keys():
             try:

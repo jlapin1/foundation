@@ -36,6 +36,9 @@ PeptideMLM:
 PepVAE:
   kl_weight: 0.0000001
   recon_reduction: mean # sum | mean over positions
+PepAR:
+  dummy_input:
+
 #nary_ab:
 #  buckets: 3
 #  freq: 0.15

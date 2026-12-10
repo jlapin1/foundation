@@ -198,8 +198,9 @@ class PeptideEncoder(nn.Module):
         method=None, 
         instrument=None, 
         return_softmax=False,
+        mask=None,
     ):
-        mask = self.create_mask(intseq)
+        mask = self.create_mask(intseq) if mask==None else mask
         sequence = self.sequence_embedding(intseq)
         out = sequence + self.alpha_pos*self.pos[:intseq.shape[1]][None]
 
@@ -244,6 +245,26 @@ class SimCSEEncoder(PeptideEncoder):
         out = super().forward(*args, **kwargs)
         out = {'emb': self.pool(out, *args, **kwargs) if pool else out}
         return out
+
+class PepAREncoder(PeptideEncoder):
+    def __init__(self, dictionary, *args, **kwargs):
+        dictionary['<SOS>'] = len(dictionary)
+        dictionary['<EOS>'] = len(dictionary)
+        self.EOS = dictionary['<EOS>']
+        self.dictionary = dictionary
+        kwargs['tokens'] = len(dictionary)
+        super().__init__(*args, **kwargs)
+    
+    def eos_embeddings(self, full, intseq):
+        bs, sl, units = full.shape
+        batch_ind = th.arange(bs)
+        eos_ind = (intseq==self.EOS).int().argmax(dim=1)
+        return full[batch_ind, eos_ind]
+
+    def forward(self, *args, **kwargs):
+        out = super().forward(*args, **kwargs)
+        embedding = out if self.training else self.eos_embeddings(out, kwargs['intseq'])
+        return {'emb': embedding}
 
 if __name__ == '__main__':
     model = PeptideEncoder(running_units=512, tokens=28, max_charge=8)

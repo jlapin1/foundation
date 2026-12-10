@@ -86,7 +86,7 @@ if 'Contrastive' in config['tasks']:
 # hidden charge needs max charge to set the number of classes
 #header_dict['tasks']['hidden_charge']['num_classes'] = tc['hidden_charge']['max_charge']
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a spectrum)
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE']
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR']
 peptide_pretraining = any(task in PEPTIDE_TASKS for task in config['tasks'])
 if peptide_pretraining:
     assert all(task in PEPTIDE_TASKS for task in config['tasks']), \
@@ -94,6 +94,10 @@ if peptide_pretraining:
 if 'PeptideMLM' in config['tasks']:
     # Predict real residues only: every token before the padding token 'X'
     header_dict['tasks']['PeptideMLM']['num_classes'] = L.amod_dic['X']
+if 'PepAR' in config['tasks']:
+    # X + <EOS> + <SOS>
+    header_dict['tasks']['PepAR']['num_classes'] = L.amod_dic['X'] + 3
+    mconf['peptide_encoder_dict']['class_token'] = False
 if 'PepVAE' in config['tasks']:
     assert mconf['peptide_encoder_dict']['class_token'], "PepVAE needs peptide_encoder_dict.class_token=True"
     # Predict real residues + padding/stop token 'X'
@@ -129,7 +133,7 @@ if mconf['encoder_dict']['class_token']:
 ################################################################################
 
 from models.encoder import Encoder
-from models.peptide_encoder import SimCSEEncoder
+from models.peptide_encoder import SimCSEEncoder, PepAREncoder
 #from models.depthcharge.SpectrumTransformerEncoder import dc_encoder
 from models.heads import Header
 from utils import *
@@ -166,8 +170,12 @@ if peptide_pretraining:
     encoder_dic = mconf['peptide_encoder_dict']
     config['nn_eval']['execute']=False
     config['dnv_eval']['execute']=False
-    encoder = SimCSEEncoder(L.amod_dic, **encoder_dic)
-    mask_token = encoder.dictionary['<MASK>']
+    if 'PepAR' in config['tasks']:
+        encoder = PepAREncoder(L.amod_dic, **encoder_dic)
+        dictionary = encoder.dictionary
+    else:
+        SimCSEEncoder(L.amod_dic, **encoder_dic)
+        mask_token = encoder.dictionary['<MASK>']
 elif mconf['encoder_name'] == 'depthcharge':
     print("Using Depthcharge encoder")
     encoder = dc_encoder(sequence_length=config['max_peaks'])
