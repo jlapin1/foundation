@@ -13,7 +13,7 @@ def create_loader(load_dict=None, train_dataset=None, val_dataset=None, top_pks=
     from copy import deepcopy
     
     if load_dict is None:
-        with open("/global/home/lapj/foundationyaml/datasets.yaml", 'r') as stream:
+        with open("/global/home/lapj/foundation/yaml/datasets.yaml", 'r') as stream:
             load_dict = yaml.safe_load(stream)['loader']
         load_dict['top_pks'] = top_pks
         load_dict['batch_size'] = batch_size
@@ -49,7 +49,7 @@ def load_dictionary(directory):
     amod_dic['X'] = len(amod_dic)
     return amod_dic
 
-def load_encoder(directory):
+def load_encoder(directory, vaemu=False):
     """Load a saved encoder (spectrum or peptide, detected automatically).
 
     Returns (encoder, encoder_dict). For a peptide encoder, encoder_dict is the
@@ -86,6 +86,11 @@ def load_encoder(directory):
     loadpath = os.path.join(directory, 'weights')
     enc_file_name = U.find_file('model_enc', loadpath)
     result = encoder.load_state_dict(torch.load(enc_file_name, map_location=device))
+    if vaemu and ('VAE' in main_config['tasks']):
+        from models.vae_decoder import VAEMu
+        head = load_header(directory)
+        fc = head.heads['VAE'].fc
+        encoder = VAEMu(encoder, fc)
     print(result)
     encoder.eval()
 

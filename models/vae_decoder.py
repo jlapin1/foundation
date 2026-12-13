@@ -2,6 +2,21 @@ import torch as th
 from torch import nn
 from torch.nn import functional as F
 
+class VAEMu(nn.Module):
+    def __init__(self, encoder, fc):
+        super(VAEMu, self).__init__()
+        self.encoder = encoder
+        self.fc = fc
+        self.split_op = lambda x: x.split(fc.out_features//2, dim=1)
+    
+    def total_params(self):
+        return sum([m.numel() for m in self.parameters() if m.requires_grad])
+
+    def forward(self, *args, **kwargs):
+        encoder_out = self.encoder(*args, **kwargs)
+        mu, var = self.split_op(self.fc(encoder_out['emb'][:,0]))
+        return {'emb': mu[:,None], 'var': var}
+
 def decoder_block(input_dim, output_dim, use_norm=False, activation=True):
     layers = [
         nn.Linear(input_dim, output_dim, bias=use_norm==False),
