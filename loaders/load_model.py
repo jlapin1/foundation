@@ -1,3 +1,13 @@
+"""
+Check peptide embeddings against spectra
+- How many peptides are unique.
+- How spread out each space's variance is.
+- Paired CKA
+- Mutual k-NN
+- Best FOSCTTM achievable with all pairs
+- How well length, charge can be predicted from each space
+"""
+
 import os
 import yaml
 import torch
@@ -29,13 +39,15 @@ def create_loader(load_dict=None, train_dataset=None, val_dataset=None, top_pks=
 
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a
 # spectrum). Must match PEPTIDE_TASKS in PretrainModel.py.
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR']
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR', 'ESM2']
 
 def _load_yaml(directory, name):
     with open(os.path.join(directory, "yaml", name), 'r') as stream:
         return yaml.safe_load(stream)
 
 def is_peptide_model(directory):
+    if 'esm' in directory:
+        return True
     """True if the saved experiment pretrained a peptide encoder, decided the
     same way as PretrainModel.py: by the tasks listed in yaml/config.yaml."""
     tasks = _load_yaml(directory, "config.yaml")['tasks'] or []
@@ -57,7 +69,14 @@ def load_encoder(directory, vaemu=False):
     encoder.dictionary (includes the '<MASK>' token)."""
 
     import utils as U
-    
+    if 'esm' in directory:
+        directory_ = "/global/hdd/compms01/foundation/saved_models/2026-12-09_14-08-30"
+        amod_dict = load_dictionary(directory_)
+        from models.esm2_encoder import ESM2Encoder
+        encoder = ESM2Encoder(amod_dict, max_length=40, model_name=directory)
+        encoder.eval()
+        return encoder, {'amod_dict': encoder.dictionary}
+
     # Load the right encoder model
     main_config = _load_yaml(directory, "config.yaml")
     mconf = _load_yaml(directory, "models.yaml")

@@ -11,19 +11,19 @@ lr:
 max_steps: 1e10
 tasks:
   #- NaryTask
-  #- VAE
+  - VAE
   #- JEPA
   #- Data2Vec
   #- Contrastive
   #- SimCSE
   #- PeptideMLM
   #- PepVAE
-  - PepAR
+  #- PepAR
 
 # Downstream evaluation
 steps_per_report: 15000
 first_report:
-  pretrain_execute: True
+  pretrain_execute: False
   only_dnv: False
   loadpath: # For continuing from previous denovo run
 dnv_eval:
@@ -42,13 +42,13 @@ pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE
   seed: 0
 
 # Logging
-log_wandb: True
+log_wandb: False
 wandb_project: foundation
 wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: True
+svwts: False
 svfreq: 1800
 svgrad: False
 debug: False
