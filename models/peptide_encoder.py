@@ -75,7 +75,8 @@ class PeptideEncoder(nn.Module):
         # Precursor information
         self.prec_type = prec_type
         self.prec_units = running_units if prec_type == 'pretoken' else prec_units
-        if prec_type in ['pretoken', 'preembed', 'preembed_wb']:
+        if prec_type in ['pretoken_fuse', 'pretoken_separate', 'preembed', 'preembed_wb']:
+            prec_units = running_units if 'pretoken' in prec_type else prec_units
             if use_charge:
                 self.charge_embedder = nn.Embedding(max_charge, prec_units)
             if use_energy:
@@ -190,6 +191,26 @@ class PeptideEncoder(nn.Module):
         else:
             return None
 
+    def pool(self, features, *args, **kwargs):
+        if self.use_class_token:
+            out = features[:,0]
+        else:
+            intseq = kwargs['intseq']
+            bs, sl = intseq.shape
+            peptide_length = (intseq != self.NT).sum(1)
+            sequence_mask = th.arange(sl, device=intseq.device)[None].tile([bs, 1]) < peptide_length[:,None]
+            # add_pretokens prepends precursor/class pretokens (use_charge, etc.),
+            # so features can be wider than intseq. They are real positions, not
+            # padding, so they are pooled over too.
+            n_pre = features.shape[1] - sl
+            if n_pre > 0:
+                prepend = th.ones(bs, n_pre, dtype=th.bool, device=intseq.device)
+                sequence_mask = th.cat([prepend, sequence_mask], dim=1)
+                peptide_length = peptide_length + n_pre
+            masked_features = features * sequence_mask[...,None]
+            out = masked_features.sum(1) / (peptide_length[:,None] + 1e-9)
+        return out
+
     def forward(
         self,
         intseq, 
@@ -217,6 +238,21 @@ class PeptideEncoder(nn.Module):
 
         return out
 
+class MS2Encoder(PeptideEncoder):
+    def __init__(self, dictionary, *args, **kwargs):
+        self.dictionary = dictionary
+        self.NT = dictionary['X']
+        kwargs['tokens'] = len(dictionary)
+        super().__init__(*args, **kwargs)
+
+    def forward(self, *args, pool=False, **kwargs):
+        """pool=False (default): per-residue features (bs, seq_len, units), what
+        the PepMS2 head consumes. pool=True: one mean-pooled vector per peptide,
+        the same pool SimCSEEncoder uses, for pep_eval and other embedding
+        comparisons."""
+        out = super().forward(*args, **kwargs)
+        return {'emb': self.pool(out, *args, **kwargs) if pool else out}
+
 class SimCSEEncoder(PeptideEncoder):
     def __init__(self, dictionary, *args, **kwargs):
         dictionary['<MASK>'] = len(dictionary)
@@ -224,18 +260,6 @@ class SimCSEEncoder(PeptideEncoder):
         self.NT = dictionary['X']
         kwargs['tokens'] = len(dictionary)
         super().__init__(*args, **kwargs)
-
-    def pool(self, features, *args, **kwargs):
-        if self.use_class_token:
-            out = features[:,0]
-        else:
-            intseq = kwargs['intseq']
-            bs, sl = intseq.shape
-            peptide_length = (intseq != self.NT).sum(1)
-            sequence_mask = th.arange(sl, device=intseq.device)[None].tile([bs, 1]) < peptide_length[:,None]
-            masked_features = features * sequence_mask[...,None]
-            out = masked_features.sum(1) / (peptide_length[:,None] + 1e-9)
-        return out
 
     def forward(self, *args, pool=True, **kwargs):
         """pool=True: one mean-pooled vector per peptide (SimCSE, pep_eval).
@@ -265,6 +289,22 @@ class PepAREncoder(PeptideEncoder):
         out = super().forward(*args, **kwargs)
         embedding = out if self.training else self.eos_embeddings(out, kwargs['intseq'])
         return {'emb': embedding}
+
+class VAEMu(nn.Module):
+    def __init__(self, encoder, fc):
+        super(VAEMu, self).__init__()
+        self.encoder = encoder
+        self.fc = fc
+        self.split_op = lambda x: x.split(fc.out_features//2, dim=1)
+    
+    def total_params(self):
+        return sum([m.numel() for m in self.parameters() if m.requires_grad])
+
+    def forward(self, *args, **kwargs):
+        encoder_out = self.encoder(*args, **kwargs)
+        mu, var = self.split_op(self.fc(encoder_out['emb']))
+        return {'emb': mu, 'var': var}
+
 
 if __name__ == '__main__':
     model = PeptideEncoder(running_units=512, tokens=28, max_charge=8)

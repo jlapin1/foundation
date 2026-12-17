@@ -14,6 +14,7 @@ import re
 import wandb
 from tqdm import tqdm
 from glob import glob
+from tasks.base_task import PEPTIDE_TASKS
 import multiprocessing
 multiprocessing.set_start_method('fork') # python 3.14 compatibility with dataloader
 # slurm doesn't always manage gpus well -> cublas error
@@ -75,18 +76,8 @@ if 'Data2Vec' in config['tasks']:
 if 'Contrastive' in config['tasks']:
     tc['Contrastive']['peptide_encoder_dic']['tokens'] = len(L.amod_dic)
     tc['Contrastive']['peptide_encoder_dic']['running_units'] = mconf['encoder_dict']['running_units']
-#header_dict['tasks']['nary_ab']['num_classes'] = tc['nary_ab']['buckets']
-#mzh = tc['hidden_mz']
-#header_dict['tasks']['hidden_mz']['bins'] = int( 
-#    (mzh['mzlims'][1] - mzh['mzlims'][0]) / mzh['binsz']
-#) # hidden mz needs binsz and mz range apriori
-#abh = tc['hidden_ab']
-#header_dict['tasks']['hidden_ab']['bins'] = int(1 / abh['binsz']) # so does hidden ab
-#header_dict['tasks']['hidden_spectrum']['bins'] = config['max_peaks']
-# hidden charge needs max charge to set the number of classes
-#header_dict['tasks']['hidden_charge']['num_classes'] = tc['hidden_charge']['max_charge']
+
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a spectrum)
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR']
 peptide_pretraining = any(task in PEPTIDE_TASKS for task in config['tasks'])
 if peptide_pretraining:
     assert all(task in PEPTIDE_TASKS for task in config['tasks']), \
@@ -102,6 +93,10 @@ if 'PepVAE' in config['tasks']:
     assert mconf['peptide_encoder_dict']['class_token'], "PepVAE needs peptide_encoder_dict.class_token=True"
     # Predict real residues + padding/stop token 'X'
     header_dict['tasks']['PepVAE']['num_classes'] = L.amod_dic['X'] + 1
+if 'PepMS2' in config['tasks']:
+    header_dict['tasks']['PepMS2']['num_classes'] = int(np.floor((tc['PepMS2']['mzlims'][1] - tc['PepMS2']['mzlims'][0]) / tc['PepMS2']['binsz']))
+    mconf['peptide_encoder_dict']['use_charge'] = tc['PepMS2']['use_charge']
+
 header_dict = {task: header_dict['tasks'][task] or {} for task in config['tasks']}
 # pass the encoder's running_units to header_dict as in_units
 header_dict['in_units'] = (
@@ -133,7 +128,7 @@ if mconf['encoder_dict']['class_token']:
 ################################################################################
 
 from models.encoder import Encoder
-from models.peptide_encoder import SimCSEEncoder, PepAREncoder
+from models.peptide_encoder import SimCSEEncoder, PepAREncoder, MS2Encoder
 #from models.depthcharge.SpectrumTransformerEncoder import dc_encoder
 from models.heads import Header
 from utils import *
@@ -173,8 +168,11 @@ if peptide_pretraining:
     if 'PepAR' in config['tasks']:
         encoder = PepAREncoder(L.amod_dic, **encoder_dic)
         dictionary = encoder.dictionary
+    elif 'PepMS2' in config['tasks']:
+        encoder = MS2Encoder(L.amod_dic, **encoder_dic)
+        dictionary = encoder.dictionary
     else:
-        SimCSEEncoder(L.amod_dic, **encoder_dic)
+        encoder = SimCSEEncoder(L.amod_dic, **encoder_dic)
         mask_token = encoder.dictionary['<MASK>']
 elif mconf['encoder_name'] == 'depthcharge':
     print("Using Depthcharge encoder")

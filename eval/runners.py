@@ -9,7 +9,7 @@ import sys
 import gc
 import importlib
 from glob import glob
-
+from tasks.base_task import PEPTIDE_TASKS
 import numpy as np
 import wandb
 
@@ -17,8 +17,6 @@ from . import nn_eval, pep_eval
 
 # Repo root (parent of this eval/ package); denovo_base/ lives here.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR']
 
 def turn_grad_on(encoder_model, grad_vector=None):
     if grad_vector is None:

@@ -11,14 +11,15 @@ lr:
 max_steps: 1e10
 tasks:
   #- NaryTask
-  - VAE
+  #- VAE
   #- JEPA
   #- Data2Vec
   #- Contrastive
   #- SimCSE
   #- PeptideMLM
-  #- PepVAE
+  - PepVAE
   #- PepAR
+  #- PepMS2
 
 # Downstream evaluation
 steps_per_report: 15000

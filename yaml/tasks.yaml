@@ -25,6 +25,7 @@ Contrastive:
   init_temperature: 0.07
   peptide_encoder_dic:
     depth: 6
+
 # Peptide
 SimCSE:
   temp: 0.05
@@ -34,10 +35,14 @@ PeptideMLM:
   random_rate: 0.1 # of selected: replaced by a random residue
   keep_rate: 0.1 # of selected: left unchanged (rest -> <MASK>)
 PepVAE:
-  kl_weight: 0.0000001
+  kl_weight: 0.00001
   recon_reduction: mean # sum | mean over positions
 PepAR:
   dummy_input:
+PepMS2:
+  use_charge: True
+  binsz: 0.1
+  mzlims: [0, 2000]
 
 #nary_ab:
 #  buckets: 3

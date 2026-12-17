@@ -39,7 +39,7 @@ class ClassifierHead(nn.Module):
                  penult_units,
                  norm_type='layer',
                  prenorm=False,
-                 spectrum_wise=False
+                 spectrum_wise=False,
                  ):
         super(ClassifierHead, self).__init__()
         self.num_classes = num_classes
@@ -319,6 +319,10 @@ class Header(nn.Module):
         if "PepAR" in head_dic.keys():
             dic = head_dic['PepAR']
             self.heads['PepAR'] = MLMHead(**dic, in_units=IU)
+
+        if "PepMS2" in head_dic.keys():
+            dic = head_dic['PepMS2']
+            self.heads['PepMS2'] = ClassifierHead(**dic, in_units=IU, spectrum_wise=False)
 
         self.opts = {}
         for key in self.heads.keys():

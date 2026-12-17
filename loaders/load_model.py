@@ -79,13 +79,15 @@ def load_encoder(directory, vaemu=False):
 
     # Load the right encoder model
     main_config = _load_yaml(directory, "config.yaml")
+    TASKS = main_config['tasks'] # shorthand
     mconf = _load_yaml(directory, "models.yaml")
-    if is_peptide_model(directory):
+    IS_PEPTIDE = is_peptide_model(directory)
+    if IS_PEPTIDE:
         from models.peptide_encoder import SimCSEEncoder, PepAREncoder
         print("Using Peptide encoder")
         encoder_dict = mconf['peptide_encoder_dict']
         amod_dict = load_dictionary(directory)
-        if 'PepAR' in main_config['tasks']:
+        if 'PepAR' in TASKS:
             encoder_dict['class_token'] = False
             encoder = PepAREncoder(amod_dict, **encoder_dict)
         else:
@@ -105,10 +107,14 @@ def load_encoder(directory, vaemu=False):
     loadpath = os.path.join(directory, 'weights')
     enc_file_name = U.find_file('model_enc', loadpath)
     result = encoder.load_state_dict(torch.load(enc_file_name, map_location=device))
-    if vaemu and ('VAE' in main_config['tasks']):
-        from models.vae_decoder import VAEMu
+    if vaemu and (('VAE' in TASKS) or ('PepVAE' in TASKS)):
+        TASK = 'PepVAE' if IS_PEPTIDE else 'VAE'
+        if IS_PEPTIDE:
+            from models.peptide_encoder import VAEMu
+        else:
+            from models.vae_decoder import VAEMu
         head = load_header(directory)
-        fc = head.heads['VAE'].fc
+        fc = head.heads[TASK].fc
         encoder = VAEMu(encoder, fc)
     print(result)
     encoder.eval()

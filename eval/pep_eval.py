@@ -23,11 +23,25 @@ a TSV next to the parquet file. It should fall steadily as edit distance rises.
 Edit distance is computed over tokens, not characters, so a modified residue
 such as 'N+0.984' counts as a single token, the same way the encoder sees it.
 
-Memory: everything is processed in blocks of `query_batch_size` queries against
-the full reference set, so peak memory is about
+Charge: encoders built with `use_charge=True` take the precursor charge
+alongside the sequence, so the embedding of a peptide depends on the charge it
+was observed at. In that case the unit of evaluation is the (sequence, charge)
+pair rather than the sequence alone -- the same peptide seen at 2+ and 3+ gives
+two rows, which sit at edit distance 0 from each other. With a charge-agnostic
+encoder the unit is the sequence, exactly as before.
+
+Streaming: the dataloader is walked once, and each batch is tokenized and
+embedded as it arrives -- no pass that collects the whole split first. Replicate
+rows are resolved afterwards, by keeping the first of every repeated peptide.
+The per-query metrics are defined against *all other* peptides, so they
+cannot be finalized until every peptide has been seen; what accumulates during
+the walk is the embedding bank (N x units floats) plus the padded token ids,
+which is small. The pairwise stage then runs in blocks of `query_batch_size`
+queries against the full reference set, so its peak memory is about
 query_batch_size x N x (max_len+1) x 4 bytes for each DP row tensor.
 """
 import os
+import inspect
 import numpy as np
 import torch as th
 import pandas as pd
@@ -37,59 +51,126 @@ from tqdm import tqdm
 F = th.nn.functional
 
 
-def tokenize_peptides(sequences, tokenizer, dic, max_seq=40):
+def tokenize_peptides(sequences, tokenizer, dic, max_seq=40, verbose=True, return_index=False):
     """Tokenize modified sequences into padded integer tensors, exactly as
     loaders/loader_hf.map_fn does (truncate to max_seq, pad with 'X').
-    Peptides containing tokens missing from the dictionary are dropped."""
-    keep, ints, lens = [], [], []
-    unknown = 0
-    for seq in sequences:
+    Peptides containing tokens missing from the dictionary are dropped.
+
+    return_index=True additionally returns the positions in `sequences` that
+    survived, so parallel arrays (charge, ...) can be filtered the same way.
+    """
+    keep, ints, lens, index = [], [], [], []
+    for position, seq in enumerate(sequences):
         toks = tokenizer(seq)[:max_seq]
         if any(t not in dic for t in toks):
-            unknown += 1
             continue
         keep.append(seq)
+        index.append(position)
         ints.append([dic[t] for t in toks] + (max_seq - len(toks)) * [dic['X']])
         lens.append(len(toks))
-    if unknown:
+    unknown = len(sequences) - len(keep)
+    if unknown and verbose:
         print(f"pep_eval: dropped {unknown} peptides with tokens not in the dictionary")
 
-    return np.array(keep), th.tensor(ints, dtype=th.long), th.tensor(lens, dtype=th.long)
+    out = (np.array(keep),
+           th.tensor(ints, dtype=th.long).reshape(len(keep), max_seq),
+           th.tensor(lens, dtype=th.long))
+
+    return out + (np.array(index, dtype=np.int64),) if return_index else out
 
 
-def collect_peptides(dataobj, split='val', max_peptides=None, seed=0, max_seq=40):
-    """Walk the dataloader and keep each unique modified sequence once
-    (replicate spectra of a peptide collapse to one row), then tokenize.
+def peptide_keys(sequences, charges=None):
+    """Identity of each row. With charge, a peptide is the (modified_sequence,
+    charge) pair -- the encoder's embedding depends on the charge, so the same
+    sequence at 2+ and 3+ is two distinct inputs. Without it, the
+    modified_sequence alone, which collapses replicate spectra to one row."""
+    frame = {'sequence': np.asarray(sequences)}
+    if charges is not None:
+        frame['charge'] = np.asarray(charges)
 
-    Tokenization happens here rather than in the loader because eval sets
-    whose keys.tsv lacks a sequence_key never get an 'intseq' column.
+    return pd.DataFrame(frame)
 
-    Returns (sequences: ndarray[str], intseq: LongTensor[N, L], lengths: LongTensor[N]).
+
+def stream_peptide_batches(dataobj, split='val', max_peptides=None, max_seq=40, use_charge=False):
+    """Walk the dataloader once and yield one tokenized batch at a time, whole:
+    every row is yielded, replicate spectra included. Nothing here decides what
+    reaches the encoder -- duplicates are resolved after the walk, by keeping
+    the first row of each repeated peptide.
+
+    Tokenization happens here rather than in the loader because eval sets whose
+    keys.tsv lacks a sequence_key never get an 'intseq' column.
+
+    Yields (sequences: ndarray[str], intseq: LongTensor[B, max_seq],
+            lengths: LongTensor[B], charge: IntTensor[B] or None). Stops once
+    `max_peptides` distinct peptides have gone by.
     """
-    seen = {}
-    pbar = tqdm(dataobj.dataloader[split], leave=False, desc="Collecting peptides")
+    seen = None if max_peptides is None else set()
+    dropped = 0
+    pbar = tqdm(dataobj.dataloader[split], leave=False, desc="Peptide eval")
     for batch in pbar:
-        for seq in batch['modified_sequence']:
-            seen.setdefault(str(seq), None)
+        sequences = [str(seq) for seq in batch['modified_sequence']]
+        charges = batch['charge'].to(th.int32) if use_charge else None
+        if use_charge and len(charges) != len(sequences):
+            raise ValueError(
+                f"charge has {len(charges)} entries but the batch holds "
+                f"{len(sequences)} peptides"
+            )
 
-    sequences = np.array(sorted(seen))
-    if max_peptides is not None and len(sequences) > max_peptides:
-        rng = np.random.default_rng(seed)
-        sequences = np.sort(rng.choice(sequences, max_peptides, replace=False))
+        kept, intseq, lengths, index = tokenize_peptides(
+            sequences, dataobj.tokenizer, dataobj.amod_dic, max_seq,
+            verbose=False, return_index=True,
+        )
+        dropped += len(sequences) - len(kept)
+        charges = charges[index] if use_charge else None
+        if len(kept):
+            yield kept, intseq, lengths, charges
 
-    return tokenize_peptides(sequences, dataobj.tokenizer, dataobj.amod_dic, max_seq)
+        if seen is not None:
+            seen.update(zip(kept, charges.tolist()) if use_charge else kept)
+            if len(seen) >= max_peptides:
+                break
+
+    if dropped:
+        print(f"pep_eval: dropped {dropped} peptides with tokens not in the dictionary")
 
 
-def compute_peptide_embeddings(encoder, intseq, device, batch_size=512):
+def compute_peptide_embeddings(encoder, intseq, device, batch_size=512, charge=None):
     """Run the encoder in eval mode (dropout off, so the embedding is
-    deterministic) and return one pooled vector per peptide, on CPU."""
+    deterministic) and return one pooled vector per peptide, on CPU.
+
+    `charge` (IntTensor[N], 1-based) is passed to the encoder when given; leave
+    it None for encoders built without `use_charge`.
+
+    Encoders whose forward takes a `pool` argument are asked for `pool=True`:
+    MS2Encoder defaults to the per-residue features its PepMS2 head consumes, so
+    without this the embedding would come back as (B, seq_len, units) and the
+    cosine-similarity stage would fail on a 3-D tensor.
+    """
+    try:
+        wants_pool = 'pool' in inspect.signature(encoder.forward).parameters
+    except (TypeError, ValueError):
+        wants_pool = False
+
     was_training = encoder.training
     encoder.eval()
     out = []
     with th.no_grad():
         for start in range(0, len(intseq), batch_size):
             batch = intseq[start:start + batch_size].to(device)
-            out.append(encoder(intseq=batch)['emb'].float().cpu())
+            kwargs = {} if charge is None else {
+                'charge': charge[start:start + batch_size].to(device).long()
+            }
+            if wants_pool:
+                kwargs['pool'] = True
+            emb = encoder(intseq=batch, **kwargs)['emb']
+            if emb.ndim != 2:
+                raise ValueError(
+                    f"{type(encoder).__name__} returned an embedding of shape "
+                    f"{tuple(emb.shape)}; pep_eval needs one vector per peptide, "
+                    f"i.e. (batch, units). Give its forward a `pool` argument, as "
+                    f"MS2Encoder and SimCSEEncoder have."
+                )
+            out.append(emb.float().cpu())
     if was_training:
         encoder.train()
 
@@ -150,21 +231,64 @@ def evaluate_peptide_similarity(
     encoder, dataobj, output_path,
     split='val', max_peptides=None, top_k=10,
     query_batch_size=128, embed_batch_size=512,
-    seed=0, device=None,
+    seed=0, device=None, max_seq=40, use_charge=None,
 ):
     """Embed every unique peptide in `split` and, for each one, measure how
     well cosine similarity to all other peptides agrees with edit distance.
+
+    The dataloader is streamed: each batch is deduplicated, tokenized and run
+    through the encoder as it arrives, and only the embeddings and token ids are
+    kept. The pairwise stage then runs over that bank in query blocks, because
+    each query's metrics are defined against every other peptide and so cannot
+    be finalized before the split has been walked.
+
+    use_charge: pass the precursor charge to the encoder, which makes the unit
+        of evaluation the (sequence, charge) pair. None (default) reads the
+        encoder's own `use_charge` attribute, so charge-aware encoders get it
+        automatically and charge-agnostic ones do not.
+    seed: unused, kept for call-site compatibility.
 
     Writes per-query results to `output_path` (parquet) and the global
     similarity-vs-edit-distance profile to `<output_path stem>_profile.tsv`.
     Returns a dict of summary scalars (suitable for wandb.log).
     """
     device = device or next(encoder.parameters()).device
+    if use_charge is None:
+        use_charge = bool(getattr(encoder, 'use_charge', False))
 
-    sequences, intseq, lengths = collect_peptides(dataobj, split, max_peptides, seed)
+    # Stream: collect a batch, embed it, accumulate; never hold the whole split
+    seq_blocks, int_blocks, len_blocks, chg_blocks, emb_blocks = [], [], [], [], []
+    for sequences, intseq, lengths, charge in stream_peptide_batches(
+        dataobj, split, max_peptides, max_seq, use_charge
+    ):
+        emb_blocks.append(compute_peptide_embeddings(
+            encoder, intseq, device, embed_batch_size, charge
+        ))
+        seq_blocks.append(sequences)
+        int_blocks.append(intseq)
+        len_blocks.append(lengths)
+        if use_charge:
+            chg_blocks.append(charge)
+
+    assert emb_blocks, f"No peptides found in split '{split}'"
+    sequences = np.concatenate(seq_blocks)
+    intseq = th.cat(int_blocks, dim=0)
+    lengths = th.cat(len_blocks, dim=0)
+    charges = th.cat(chg_blocks, dim=0).numpy() if use_charge else None
+    emb = th.cat(emb_blocks, dim=0)
+    del seq_blocks, int_blocks, len_blocks, chg_blocks, emb_blocks
+
+    # One row per peptide: keep the first of every repeated entry, then cap
+    keep = np.flatnonzero(~peptide_keys(sequences, charges).duplicated().values)
+    if max_peptides is not None:
+        keep = keep[:max_peptides]
+    sequences = sequences[keep]
+    charges = charges[keep] if use_charge else None
+    keep = th.from_numpy(keep)
+    intseq, lengths, emb = intseq[keep], lengths[keep], emb[keep]
+
     N = len(sequences)
     assert N > top_k, f"Need more than top_k={top_k} unique peptides, got {N}"
-    emb = compute_peptide_embeddings(encoder, intseq, device, embed_batch_size)
 
     ref = F.normalize(emb.to(device), dim=-1)
     lengths_d = lengths.to(device)
@@ -182,7 +306,7 @@ def evaluate_peptide_similarity(
         'top_cs', 'bot_cs', 'top_sequence', 'bot_sequence',
     ]}
 
-    for start in tqdm(range(0, N, query_batch_size), leave=False, desc="Peptide eval"):
+    for start in tqdm(range(0, N, query_batch_size), leave=False, desc="Pairwise metrics"):
         end = min(start + query_batch_size, N)
         Q = end - start
         q_len = lengths_d[start:end]
@@ -228,6 +352,7 @@ def evaluate_peptide_similarity(
         records_list['bot_sequence'].extend(np.take(sequences, low_inds.cpu().numpy()).tolist())
 
     df = pd.DataFrame({'sequence': sequences, 'length': lengths.numpy()} |
+                      ({'charge': charges} if use_charge else {}) |
                       {k: np.concatenate(v) for k, v in records.items()} |
                       records_list)
     df.to_parquet(output_path, index=False)
@@ -255,6 +380,8 @@ def evaluate_peptide_similarity(
         'pep_gap_closure': float(closure.mean()),
         'pep_num_peptides': int(N),
     }
+    if use_charge:
+        summary['pep_num_sequences'] = int(df['sequence'].nunique())
 
     return summary, profile
 

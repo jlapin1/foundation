@@ -2,6 +2,8 @@ from collections import deque
 import numpy as np
 import torch as th
 
+PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR', 'PepMS2']
+
 MzAbInp = lambda batch: th.cat(
     [batch['mz'][...,None], batch['ab'][...,None]],
     axis=-1

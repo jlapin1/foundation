@@ -29,6 +29,7 @@ encoder_dict:
   loop_style: one
   embed_loop_iter: True
   inject_input: False
+
 peptide_encoder_dict:
   running_units: 512
   depth: 9
@@ -38,7 +39,7 @@ peptide_encoder_dict:
   prenorm: True
   use_charge: False
   class_token: True
-  dropout: 0.
+  dropout: 0.1
   mask_null: True
 
 header_dict:
@@ -106,3 +107,5 @@ header_dict:
       learned_start: True
     PepAR:
       penult_units: 512
+    PepMS2:
+      penult_units: 256
