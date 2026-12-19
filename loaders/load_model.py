@@ -7,7 +7,6 @@ Check peptide embeddings against spectra
 - Best FOSCTTM achievable with all pairs
 - How well length, charge can be predicted from each space
 """
-
 import os
 import yaml
 import torch
@@ -38,8 +37,8 @@ def create_loader(load_dict=None, train_dataset=None, val_dataset=None, top_pks=
 #########
 
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a
-# spectrum). Must match PEPTIDE_TASKS in PretrainModel.py.
-PEPTIDE_TASKS = ['SimCSE', 'PeptideMLM', 'PepVAE', 'PepAR', 'ESM2']
+# spectrum). Defined in tasks/base_task.py.
+from tasks.base_task import PEPTIDE_TASKS
 
 def _load_yaml(directory, name):
     with open(os.path.join(directory, "yaml", name), 'r') as stream:
@@ -83,13 +82,16 @@ def load_encoder(directory, vaemu=False):
     mconf = _load_yaml(directory, "models.yaml")
     IS_PEPTIDE = is_peptide_model(directory)
     if IS_PEPTIDE:
-        from models.peptide_encoder import SimCSEEncoder, PepAREncoder
+        from models.peptide_encoder import SimCSEEncoder, PepAREncoder, MS2Encoder
         print("Using Peptide encoder")
         encoder_dict = mconf['peptide_encoder_dict']
         amod_dict = load_dictionary(directory)
         if 'PepAR' in TASKS:
             encoder_dict['class_token'] = False
             encoder = PepAREncoder(amod_dict, **encoder_dict)
+        elif 'PepMS2' in TASKS:
+            encoder_dict['use_charge']=True
+            encoder = MS2Encoder(amod_dict, **encoder_dict)
         else:
             encoder = SimCSEEncoder(amod_dict, **encoder_dict)
         dictionary = encoder.dictionary

@@ -192,6 +192,8 @@ class PeptideEncoder(nn.Module):
             return None
 
     def pool(self, features, *args, **kwargs):
+        if True:
+            return features.mean(1)
         if self.use_class_token:
             out = features[:,0]
         else:
