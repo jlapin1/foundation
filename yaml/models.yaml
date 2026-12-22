@@ -38,7 +38,7 @@ peptide_encoder_dict:
   ffn_multiplier: 2
   prenorm: True
   use_charge: False
-  class_token: True
+  class_token: False
   dropout: 0.1
   mask_null: True
 
@@ -108,4 +108,8 @@ header_dict:
     PepAR:
       penult_units: 512
     PepMS2:
+      penult_units: 256
+    PepMS2FP:
+      d: 32
+      h: 4
       penult_units: 256

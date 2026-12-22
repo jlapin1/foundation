@@ -229,6 +229,38 @@ class MLMHead(nn.Module):
     def forward(self, emb):
         return self.final(self.penult(emb)) # bs, seq_len, num_classes
 
+class Pep2SpecHead(nn.Module):
+    def __init__(self, in_units, spectrum_size, num_classes, d=32, h=4, penult_units=256):
+        super(Pep2SpecHead, self).__init__()
+        self.d = d
+        self.h = h
+        self.spectrum_size = spectrum_size
+
+        self.Wk = nn.Linear(in_units, d*h)
+        self.Wv = nn.Linear(in_units, d*h)
+        self.start_tensor = nn.Parameter(th.randn(spectrum_size, d, h))
+        self.Wo = nn.Linear(d*h, penult_units)
+        self.norm = nn.LayerNorm(penult_units)
+        self.seq = nn.Sequential(
+            nn.Linear(penult_units, penult_units),
+            nn.ReLU(),
+            nn.Linear(penult_units, num_classes),
+            nn.Sigmoid()
+        )
+
+    def forward(self, emb):
+        bs, sl, units = emb.shape
+        K = self.Wk(emb).reshape(bs, sl, self.d, self.h)
+        V = self.Wv(emb).reshape(bs, sl, self.d, self.h)
+        QK = th.einsum("abc,debc->daec", self.start_tensor, K) # bs, spectrum_size, sl, heads
+        attention_map = QK.softmax(dim=2)
+        QKV = th.einsum('abcd,aced->abed', attention_map, V) # bs, spectrum_size, self.d, heads
+        QKV = QKV.reshape(bs, self.spectrum_size, -1)
+        O = self.Wo(QKV) # No skip connection
+        O = self.norm(O)
+        output = self.seq(O)
+        return output
+
 class Header(nn.Module):
     def __init__(self, 
                  head_dic,
@@ -323,6 +355,10 @@ class Header(nn.Module):
         if "PepMS2" in head_dic.keys():
             dic = head_dic['PepMS2']
             self.heads['PepMS2'] = ClassifierHead(**dic, in_units=IU, spectrum_wise=False)
+
+        if "PepMS2FP" in head_dic.keys():
+            dic = head_dic['PepMS2FP']
+            self.heads['PepMS2FP'] = Pep2SpecHead(**dic, in_units=IU)
 
         self.opts = {}
         for key in self.heads.keys():

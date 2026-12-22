@@ -43,6 +43,13 @@ PepMS2:
   use_charge: True
   binsz: 0.1
   mzlims: [0, 2000]
+PepMS2FP:
+  use_charge: True
+  binsz: 0.1
+  mzlims: [0, 2000]
+  ion_types: ['b', 'y']
+  max_ion_length: 30
+  max_ion_charge: 2
 
 #nary_ab:
 #  buckets: 3

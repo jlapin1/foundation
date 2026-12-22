@@ -205,7 +205,7 @@ def Dict2dev(Dict, device, inplace=False):
             if type(b)==th.Tensor: Dict[key] = Dict[key].to(device)
         return True
     else:
-        return {a: b.to(device) for a,b in Dict.items() if type(b)==th.Tensor}
+        return {a: b.to(device) if type(b)==th.Tensor else b for a,b in Dict.items()}
 
 def global_grad_norm(model):
     return sum([m.grad.detach().square().sum().item() for m in model.parameters() if (m.requires_grad and m.grad is not None)])**0.5

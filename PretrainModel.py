@@ -96,6 +96,11 @@ if 'PepVAE' in config['tasks']:
 if 'PepMS2' in config['tasks']:
     header_dict['tasks']['PepMS2']['num_classes'] = int(np.floor((tc['PepMS2']['mzlims'][1] - tc['PepMS2']['mzlims'][0]) / tc['PepMS2']['binsz']))
     mconf['peptide_encoder_dict']['use_charge'] = tc['PepMS2']['use_charge']
+if 'PepMS2FP' in config['tasks']:
+    TC = tc['PepMS2FP']
+    header_dict['tasks']['PepMS2FP']['num_classes'] = len(TC['ion_types']) * (TC['max_ion_length']-1) * TC['max_ion_charge'] + 1  # +1: precursor 'p'
+    header_dict['tasks']['PepMS2FP']['spectrum_size'] = int(np.floor((tc['PepMS2']['mzlims'][1] - tc['PepMS2']['mzlims'][0]) / tc['PepMS2']['binsz']))
+    mconf['peptide_encoder_dict']['use_charge'] = tc['PepMS2FP']['use_charge']
 
 header_dict = {task: header_dict['tasks'][task] or {} for task in config['tasks']}
 # pass the encoder's running_units to header_dict as in_units
@@ -168,7 +173,7 @@ if peptide_pretraining:
     if 'PepAR' in config['tasks']:
         encoder = PepAREncoder(L.amod_dic, **encoder_dic)
         dictionary = encoder.dictionary
-    elif 'PepMS2' in config['tasks']:
+    elif 'PepMS2' in config['tasks'] or 'PepMS2FP' in config['tasks']:
         encoder = MS2Encoder(L.amod_dic, **encoder_dic)
         dictionary = encoder.dictionary
     else:
