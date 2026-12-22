@@ -100,6 +100,17 @@ def nearest_neighbor_eval(encoder, config, loader, svdir='./', write_every=False
 #              peptide similarity evaluation (peptide encoder)                 #
 ################################################################################
 
+def peptide_tasks(encoder, config, loader, svdir='./', write_every=False):
+    output_path = "None"
+    pse_logs = cka_logs = {}
+    if config['pep_eval']['similarity']['execute']:
+        pse_outath, pse_logs = peptide_similarity_eval(encoder, config, loader, svdir=svdir)
+    if config['pep_eval']['cka']['execute']:
+        cka_outpath, cka_logs = peptide_cka_eval(encoder, config, loader)
+    if config['log_wandb']:
+        wandb.log({'global_step': encoder.global_step.item()} | pse_logs | cka_logs)
+    return output_path
+
 def peptide_similarity_eval(encoder, config, loader, svdir='./', write_every=False):
     """
     Embed every unique peptide in the validation set and measure, per peptide,
@@ -107,7 +118,7 @@ def peptide_similarity_eval(encoder, config, loader, svdir='./', write_every=Fal
     (Spearman). Writes per-peptide results to `svdir`/pep_eval/step_N.parquet
     and the similarity-vs-edit-distance profile to step_N_profile.tsv.
     """
-    cfg = config['pep_eval']
+    cfg = config['pep_eval']['similarity']
     outdir = os.path.join(svdir, 'pep_eval')
     os.makedirs(outdir, exist_ok=True)
     if not write_every:
@@ -121,16 +132,24 @@ def peptide_similarity_eval(encoder, config, loader, svdir='./', write_every=Fal
     )
     #sys.stdout.write(f"\rPeptide eval @ Global step={encoder.global_step.item()}:\n{pep_eval.format_summary(summary, profile)}\n")
     logs = {key:value for key, value in summary.items() if key in ['pep_spearman_mean']}
-    if config['log_wandb']:
-        wandb.log({'global_step': encoder.global_step.item()} | logs)
+    return output_path, logs
 
-    return output_path
+def peptide_cka_eval(encoder, config, loader):
 
+    cfg = config['pep_eval']['cka']
+    logdict = pep_eval.calculate_peptide_cka(
+        encoder,
+        loader,
+        dataset=cfg['dataset'],
+        batch_size=cfg['batch_size'],
+    )
+    return "pep_eval", logdict
 
 def embedding_eval(encoder, config, loader, svdir='./'):
     """Dispatch to the evaluation that matches the encoder being pretrained."""
     if any(task in PEPTIDE_TASKS for task in config['tasks']):
-        if config['pep_eval']['execute']:
-            return peptide_similarity_eval(encoder, config, loader, svdir=svdir)
+        return peptide_tasks(encoder, config, loader, svdir=svdir)
+        #if config['pep_eval']['execute']:
+        #    return peptide_similarity_eval(encoder, config, loader, svdir=svdir)
     elif config['nn_eval']['execute'] and 'val' in loader.dataloader:
         return nearest_neighbor_eval(encoder, config, loader, svdir=svdir)

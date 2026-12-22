@@ -47,9 +47,13 @@ import torch as th
 import pandas as pd
 from scipy.stats import rankdata
 from tqdm import tqdm
+import scripts.generate_embeddings as ge
+import sys
+if "/global/home/lapj/unpaired_rosetta" not in sys.path:
+    sys.path.append("/global/home/lapj/unpaired-rosetta")
+from unpaired_rosetta.geometry import cka, mutual_knn
 
 F = th.nn.functional
-
 
 def tokenize_peptides(sequences, tokenizer, dic, max_seq=40, verbose=True, return_index=False):
     """Tokenize modified sequences into padded integer tensors, exactly as
@@ -392,3 +396,43 @@ def format_summary(summary, profile, max_rows=12):
     for _, r in profile.head(max_rows).iterrows():
         lines.append(f"  {int(r.edit_distance):2d}  {r.mean_cosine:8.4f}  {int(r.pairs):>9,}")
     return "\n".join(lines)
+
+def calculate_peptide_cka(
+    encoder,
+    loader,
+    dataset,
+    spectra_model_path="/global/hdd/compms01/foundation/saved_models/2026-11-03_07-17-16",
+    batch_size=1000,
+    max_seq=40,
+    out_dir="pep_eval",
+):
+    device = next(encoder.parameters()).device
+    use_charge = bool(getattr(encoder, 'use_charge', False))
+    
+    dset = pd.read_parquet(dataset)
+    dset = dset.drop_duplicates("modified_sequence")
+    #sequences = dset['modified_sequence'].to_list()
+    #kept, intseq, lengths, index = tokenize_peptides(
+    #    sequences,
+    #    loader.tokenizer, loader.amod_dic, max_seq,
+    #    verbose=False, return_index=True,
+    #)
+    
+    #if not os.path.exists(os.path.join(out_dir, "spectral_embeddings.pt")):
+    spectra_encoder, se_dict = ge.LM.load_encoder(spectra_model_path, silent=True)
+    spectral_embeddings = ge.compute_spectral_embeddings(spectra_encoder, dset, out_path=f"{out_dir}/spectral_embeddings.pt", return_tensor=True)
+    spectral_embeddings = F.normalize(spectral_embeddings, dim=1)
+
+    peptide_embeddings = ge.compute_peptide_embeddings(encoder, dset, encoder.dictionary, out_path=os.path.join(out_dir, "peptide_embeddings.pt"), return_tensor=True)
+    peptide_embeddings = F.normalize(peptide_embeddings, dim=1)
+    
+    #idx = np.random.perm(np.arange(len(dset)))
+    #tr = idx[:-5000]
+    Xc = spectral_embeddings - spectral_embeddings.mean(dim=0, keepdim=True)
+    Xc /= Xc.norm(dim=1, keepdim=True)
+    Yc = peptide_embeddings - peptide_embeddings.mean(dim=0, keepdim=True)
+    Yc /= Yc.norm(dim=1, keepdim=True)
+
+    CKA = cka(Xc, Yc)
+
+    return {'cka': CKA}

@@ -24,7 +24,7 @@ tasks:
 # Downstream evaluation
 steps_per_report: 15000
 first_report:
-  pretrain_execute: False
+  pretrain_execute: True
   only_dnv: False
   loadpath: # For continuing from previous denovo run
 dnv_eval:
@@ -36,11 +36,16 @@ nn_eval:
   metric: cosine
   query_batch_size: 2048
 pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE / PeptideMLM)
-  execute: True
-  max_peptides: 10000 # subsample unique val peptides (cost is ~N^2); null = all
-  top_k: 10
-  query_batch_size: 128 # queries per block; memory ~ this * N * max_len * 4 bytes
-  seed: 0
+  similarity:
+    execute: True
+    max_peptides: 10000 # subsample unique val peptides (cost is ~N^2); null = all
+    top_k: 10
+    query_batch_size: 128 # queries per block; memory ~ this * N * max_len * 4 bytes
+    seed: 0
+  cka:
+    execute: True
+    dataset: /global/hdd/compms01/foundation/kingdoms/parquet/all_ms2/Akkermansia_muciniphila_27k.parquet
+    batch_size: 1000
 
 # Logging
 log_wandb: False

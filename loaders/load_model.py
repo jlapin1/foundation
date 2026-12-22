@@ -60,7 +60,7 @@ def load_dictionary(directory):
     amod_dic['X'] = len(amod_dic)
     return amod_dic
 
-def load_encoder(directory, vaemu=False):
+def load_encoder(directory, vaemu=False, silent=False):
     """Load a saved encoder (spectrum or peptide, detected automatically).
 
     Returns (encoder, encoder_dict). For a peptide encoder, encoder_dict is the
@@ -83,7 +83,7 @@ def load_encoder(directory, vaemu=False):
     IS_PEPTIDE = is_peptide_model(directory)
     if IS_PEPTIDE:
         from models.peptide_encoder import SimCSEEncoder, PepAREncoder, MS2Encoder
-        print("Using Peptide encoder")
+        if not silent: print("Using Peptide encoder")
         encoder_dict = mconf['peptide_encoder_dict']
         amod_dict = load_dictionary(directory)
         if 'PepAR' in TASKS:
@@ -97,15 +97,15 @@ def load_encoder(directory, vaemu=False):
         dictionary = encoder.dictionary
     else:
         from models.encoder import Encoder
-        print("Using user encoder")
+        if not silent: print("Using user encoder")
         encoder_dict = mconf['encoder_dict']
         encoder = Encoder(**encoder_dict)
         dictionary = None
     encoder.to(device)
-    print(f"Total encoder parameters: {encoder.total_params():,}")
+    if not silent: print(f"Total encoder parameters: {encoder.total_params():,}")
 
     # Restore weights
-    print("Loading previous experiment: ", end="")
+    if not silent: print("Loading previous experiment: ", end="")
     loadpath = os.path.join(directory, 'weights')
     enc_file_name = U.find_file('model_enc', loadpath)
     result = encoder.load_state_dict(torch.load(enc_file_name, map_location=device))
@@ -118,7 +118,7 @@ def load_encoder(directory, vaemu=False):
         head = load_header(directory)
         fc = head.heads[TASK].fc
         encoder = VAEMu(encoder, fc)
-    print(result)
+    if not silent: print(result)
     encoder.eval()
 
     return encoder, {'model_dict': encoder_dict, 'amod_dict': dictionary}
