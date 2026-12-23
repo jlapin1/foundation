@@ -2,7 +2,7 @@ import numpy as np
 import models.model_parts as mp
 import torch as th
 from torch import nn
-from .vae_decoder import VAEDecoder
+from .vae_decoder import AEDecoder, VAEDecoder
 
 class DummyOpt:
     def __init__(self):
@@ -318,6 +318,10 @@ class Header(nn.Module):
         if 'resid_regr' in head_dic.keys():
             dic = head_dic['resid_regr']
             self.heads['resid_regr'] = RegressorHead(**dic, in_units=IU)
+        
+        if 'AE' in head_dic.keys():
+            dic = head_dic['AE']
+            self.heads['AE'] = AEDecoder(**dic, in_units=IU)
 
         if "VAE" in head_dic.keys():
             dic = head_dic['VAE']

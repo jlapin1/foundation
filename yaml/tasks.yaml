@@ -4,6 +4,10 @@ NaryTask:
   buckets: 3
   freq: 0.15
   stdev: 0.1
+AE:
+  binsz: 0.1
+  mzlims: [0, 2000]
+  subsample_rate: 0.25
 VAE:
   binsz: 0.1
   mzlims: [0, 2000]

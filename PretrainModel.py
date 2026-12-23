@@ -70,12 +70,17 @@ header_dict = mconf['header_dict']
 header_dict['tasks']['NaryTask']['num_classes'] = tc['NaryTask']['buckets']
 header_dict['tasks']['VAE']['class_token_input'] = mconf['encoder_dict']['class_token']
 header_dict['tasks']['VAE']['output_dim'] = int(np.floor((tc['VAE']['mzlims'][1] - tc['VAE']['mzlims'][0]) / tc['VAE']['binsz']))
+header_dict['tasks']['AE']['output_dim'] = int(np.floor((tc['AE']['mzlims'][1] - tc['AE']['mzlims'][0]) / tc['AE']['binsz']))
 header_dict['tasks']['JEPA']['out_units'] = mconf['encoder_dict']['running_units']
 if 'Data2Vec' in config['tasks']:
     mconf['encoder_dict']['masked'] = True # Inputs need to be masked
 if 'Contrastive' in config['tasks']:
     tc['Contrastive']['peptide_encoder_dic']['tokens'] = len(L.amod_dic)
     tc['Contrastive']['peptide_encoder_dic']['running_units'] = mconf['encoder_dict']['running_units']
+if 'AE' in config['tasks']:
+    mconf['encoder_dict']['class_token'] = False
+    assert mconf['encoder_dict']['bottleneck_units'] is not None, "Autoencoder requires a bottleneck_units"
+    #mconf['encoder_dict']['bottleneck_units'] = mconf['header_dict']['tasks']['AE']['latent_dim']
 
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a spectrum)
 peptide_pretraining = any(task in PEPTIDE_TASKS for task in config['tasks'])
@@ -108,6 +113,7 @@ header_dict['in_units'] = (
     mconf['peptide_encoder_dict']['running_units'] if peptide_pretraining else
     mconf['encoder_dict']['running_units']
 )
+if 'AE' in config['tasks']: header_dict['in_units']=mconf['encoder_dict']['bottleneck_units']
 
 dnconfig['encoder_dict'] = {**mconf['encoder_dict'], 'empty': False}
 dnconfig['top_peaks'] = config['max_peaks']

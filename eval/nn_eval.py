@@ -70,7 +70,7 @@ def compute_embeddings(encoder, dataobj, device, pooling='mean'):
                 'length': batch['length'].to(device),
             }
             emb = encoder(**inp)['emb']
-            pooled = _masked_pool(emb, inp['length'], mode=pooling)
+            pooled = _masked_pool(emb, inp['length'], mode=pooling) if emb.ndim==3 else emb
             embeddings.append(pooled.cpu())
             ids.append(np.asarray(batch['name']))
             ilocs.append(batch['iloc'])

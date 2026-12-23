@@ -16,7 +16,7 @@ encoder_dict:
   prec_type: # pretoken_separate | pretoken_fuse | inject_pre
   use_charge: False
   use_mass: False
-  class_token: True
+  class_token: False
   bias: # 'pairwise' | 'regular' | False | None
   dropout: 0
   pw_mz_units: 512
@@ -25,10 +25,11 @@ encoder_dict:
   pw_attention_h: 2
   pw_n: 4
   pw_blocks: 0
-  mask_absent_peaks: False
+  mask_absent_peaks: True
   loop_style: one
   embed_loop_iter: True
   inject_input: False
+  bottleneck_units: 128
 
 peptide_encoder_dict:
   running_units: 512
@@ -38,7 +39,7 @@ peptide_encoder_dict:
   ffn_multiplier: 2
   prenorm: True
   use_charge: False
-  class_token: False
+  class_token: True
   dropout: 0.1
   mask_null: True
 
@@ -84,6 +85,10 @@ header_dict:
       activation: tanh
       spectrum_wise: False
       scale: 1.0
+    AE:
+      #latent_dim: 128
+      hidden_dim: 256
+      depth: 4
     VAE:
       latent_dim: 128
       hidden_dim: 256

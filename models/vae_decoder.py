@@ -41,7 +41,31 @@ class ResBlock(nn.Module):
         resid = self.block2(resid)
         return F.gelu(x+resid)
 
-class VAEDecoder(nn.Module):
+class AEDecoder(nn.Module):
+    def __init__(
+        self,
+        in_units,
+        hidden_dim=256,
+        output_dim=20000,
+        depth=4,
+    ):
+        super(AEDecoder, self).__init__()
+        layers = [decoder_block(in_units, hidden_dim)] + [ResBlock(hidden_dim, hidden_dim, use_norm=True) for _ in range(depth)]
+        self.decoder_block = nn.Sequential(*layers)
+        self.final = nn.Sequential(
+            nn.Linear(hidden_dim, output_dim, bias=True),
+            nn.Sigmoid(),
+        )
+
+    def decode(self, z: th.Tensor) -> th.Tensor:
+        out = self.decoder_block(z)
+        return self.final(out)
+
+    def forward(self, emb):
+        decoded = self.decode(emb)
+        return decoded
+
+class VAEDecoder(AEDecoder):
     def __init__(
         self,
         in_units,
@@ -52,20 +76,19 @@ class VAEDecoder(nn.Module):
         use_softplus_std=False,
         class_token_input=False,
     ):
-        super(VAEDecoder, self).__init__()
+        super().__init__(
+            in_units=latent_dim,
+            hidden_dim=hidden_dim,
+            output_dim=output_dim,
+            depth=depth,
+        )
         self.latent_dim = latent_dim
         self.use_softplus_std = use_softplus_std
         self.class_token_input = class_token_input
 
         # Layers
         self.fc = nn.Linear(in_units, 2*latent_dim)
-        layers = [decoder_block(latent_dim, hidden_dim)] + [ResBlock(hidden_dim, hidden_dim, use_norm=True) for _ in range(depth)]
-        self.decoder_block = nn.Sequential(*layers)
-        self.final = nn.Sequential(
-            nn.Linear(hidden_dim, output_dim, bias=True),
-            nn.Sigmoid(),
-        )
-
+        
     def _sigma_to_std(self, sigma: th.Tensor, eps: float=1e-8) -> th.Tensor:
         if self.use_softplus_std:
             return F.softplus(sigma) + eps
@@ -75,10 +98,6 @@ class VAEDecoder(nn.Module):
     def reparameterize(self, mu: th.Tensor, std: th.Tensor) -> th.Tensor:
         eps = th.randn_like(std)
         return mu + eps * std
-
-    def decode(self, z: th.Tensor) -> th.Tensor:
-        out = self.decoder_block(z)
-        return self.final(out)
 
     def forward(self, emb):
         x = emb[:,0] if self.class_token_input else emb

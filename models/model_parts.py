@@ -435,6 +435,14 @@ class ActModule(nn.Module):
     def forward(self, x):
         return self.act(x)
 
+class MeanPool(nn.Module):
+    def __init__(self):
+        super(MeanPool, self).__init__()
+    def forward(self, x, length):
+        bs, sl, units = x.shape
+        mask_array = (th.arange(sl, device=x.device)[None].tile([bs, 1]) < length[:, None]).float()
+        return (x * mask_array[...,None]).sum(1) / length.float().clamp(1)[:, None]
+
 def FourierFeatures(t, min_lam, max_lam, embedsz):
     x = th.arange(embedsz//2).type(th.float32).to(t.device)
     x /= embedsz//2 - 1

@@ -11,6 +11,7 @@ lr:
 max_steps: 1e10
 tasks:
   #- NaryTask
+  #- AE
   #- VAE
   #- JEPA
   #- Data2Vec
@@ -23,9 +24,9 @@ tasks:
   - PepMS2FP
 
 # Downstream evaluation
-steps_per_report: 1000
+steps_per_report: 15000
 first_report:
-  pretrain_execute: False
+  pretrain_execute: True
   only_dnv: False
   loadpath: # For continuing from previous denovo run
 dnv_eval:

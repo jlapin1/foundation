@@ -39,14 +39,13 @@ def init_encoder_weights(module):
         module.weight = I.xavier_uniform_(module.weight)
         if module.bias is not None:
             module.bias = I.zeros_(module.bias)
-    
 
 class Encoder(nn.Module):
-    def __init__(self,
+    def __init__(
+        self,
         # 1D options
         in_units=2, # input units from mz/ab tensor
         running_units=512, # num units running throughout model
-        sequence_length=100, # maximum number of peaks
         mz_units=512, # units in mz fourier vector
         ab_units=256, # units in ab fourier vector
         subdivide=False, # subdivide mz units in 2s and expand-concat
@@ -83,11 +82,11 @@ class Encoder(nn.Module):
         masked=False,
         return_all=False,
         mask_absent_peaks=True,
+        bottleneck_units=None,
         **kwargs
     ):
         super(Encoder, self).__init__()
         self.run_units = running_units
-        self.sl = sequence_length
         self.mz_units = mz_units
         self.ab_units = ab_units
         self.subdivide = subdivide
@@ -223,6 +222,14 @@ class Encoder(nn.Module):
                 )
             if inject_input:
                 self.adapter = nn.Linear(2*running_units, running_units)
+
+        if bottleneck_units is not None:
+            self.final = nn.Sequential(
+                nn.Linear(running_units, running_units),
+                nn.SiLU(),
+                nn.Linear(running_units, bottleneck_units),
+            )
+            self.mean_pool = mp.MeanPool()
             
         self.global_step = nn.Parameter(th.tensor(0), requires_grad=False)
         
@@ -365,7 +372,10 @@ class Encoder(nn.Module):
         return {'out': out, 'ce_emb': ce_emb, 'pw_emb': pwemb}
 
     def Coda(self, inp):
-        return inp
+        out = inp
+        if hasattr(self, 'final'):
+            out = self.final(inp)
+        return out
 
     def Main(self, inp, embed=None, mask=None, pwtsr=None, return_full=False):
         out = inp
@@ -505,9 +515,7 @@ class Encoder(nn.Module):
         # Coda
         coda_input = th.cat(latents, dim=0) if its>1 and (self.training|return_all) else latents[-1]
         final = self.Coda(coda_input)
-        #if its>1:
-        #    other = list(tail_input.split(x.shape[0], 0))
-        #    final = other.pop(-1)
-        
+        if hasattr(self, "mean_pool"): final = self.mean_pool(final, length)
+
         return {'emb': final, 'all': output_['all']}
 

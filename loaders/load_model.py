@@ -84,12 +84,13 @@ def load_encoder(directory, vaemu=False, silent=False):
     if IS_PEPTIDE:
         from models.peptide_encoder import SimCSEEncoder, PepAREncoder, MS2Encoder
         if not silent: print("Using Peptide encoder")
+        
         encoder_dict = mconf['peptide_encoder_dict']
         amod_dict = load_dictionary(directory)
         if 'PepAR' in TASKS:
             encoder_dict['class_token'] = False
             encoder = PepAREncoder(amod_dict, **encoder_dict)
-        elif 'PepMS2' in TASKS:
+        elif 'PepMS2' in TASKS or 'PepMS2FP' in TASKS:
             encoder_dict['use_charge']=True
             encoder = MS2Encoder(amod_dict, **encoder_dict)
         else:
