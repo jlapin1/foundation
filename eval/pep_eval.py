@@ -47,7 +47,7 @@ import torch as th
 import pandas as pd
 from scipy.stats import rankdata
 from tqdm import tqdm
-import scripts.generate_embeddings as ge
+from . import generate_embeddings as ge
 import sys
 if "/global/home/lapj/unpaired_rosetta" not in sys.path:
     sys.path.append("/global/home/lapj/unpaired-rosetta")
