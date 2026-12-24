@@ -95,6 +95,7 @@ if 'PepAR' in config['tasks']:
     header_dict['tasks']['PepAR']['num_classes'] = L.amod_dic['X'] + 3
     mconf['peptide_encoder_dict']['class_token'] = False
 if 'PepVAE' in config['tasks']:
+    mconf['peptide_encoder_dict']['add_mask_token'] = True
     assert mconf['peptide_encoder_dict']['class_token'], "PepVAE needs peptide_encoder_dict.class_token=True"
     # Predict real residues + padding/stop token 'X'
     header_dict['tasks']['PepVAE']['num_classes'] = L.amod_dic['X'] + 1
@@ -184,7 +185,7 @@ if peptide_pretraining:
         dictionary = encoder.dictionary
     else:
         encoder = SimCSEEncoder(L.amod_dic, **encoder_dic)
-        mask_token = encoder.dictionary['<MASK>']
+    if '<MASK>' in encoder.dictionary: mask_token = encoder.dictionary['<MASK>']
 elif mconf['encoder_name'] == 'depthcharge':
     print("Using Depthcharge encoder")
     encoder = dc_encoder(sequence_length=config['max_peaks'])

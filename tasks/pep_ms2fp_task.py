@@ -15,7 +15,7 @@ from enumerate_tokens import partition_modified_sequence
 #massmap = pd.read_csv("/global/hdd/compms01/foundation/MassiveKB/masses.tsv", sep='\t')
 massmap = pd.read_csv("/global/hdd/compms01/foundation/MassiveKB/masses.tsv", sep="\t", header=None).set_index(0).to_dict()[1]
 
-def build_dictionary(ion_types=['b', 'y'], max_ion_length=30, max_ion_charge=2, include_precursor=True):
+def build_dictionary(ion_types=['b', 'y'], max_ion_length=30, max_ion_charge=3, include_precursor=True):
     dictionary = {"annotation": [], "ion_type": [], "ion_type_int": [], "length": [], "charge": [], "index": []}
     index = 0
     for C in range(1, max_ion_charge+1, 1):
@@ -50,7 +50,8 @@ class PepMS2FP(Task):
         mzlims=[0, 2000],
         ion_types=['b', 'y'],
         max_ion_length=30,
-        max_ion_charge=2,
+        max_ion_charge=3,
+        basic_charge_only=False,
         **kwargs
     ):
         super().__init__('both')
@@ -63,7 +64,7 @@ class PepMS2FP(Task):
         self.max_ion_length = max_ion_length
         self.max_ion_charge = max_ion_charge
         self.iondf = build_dictionary(ion_types, max_ion_length, max_ion_charge)
-        print()
+        self.basic_charge_only = basic_charge_only
 
     def inptarg(self, batch):
         inp = {
@@ -80,6 +81,7 @@ class PepMS2FP(Task):
             flatten=False,
             tokenizer=partition_modified_sequence,
             token_masses=massmap,
+            basic_charge_only=self.basic_charge_only,
         )
         # (B, 2, K, Z) -> (B, Z, K, 2) -> (B, Z*K*2): same order as self.iondf
         # i.e. index = (charge-1)*K*2 + (length-1)*2 + ion_type  (b=0, y=1)
@@ -155,8 +157,14 @@ def calculate_fragment_ions_vectorized(
     flatten: bool = True,
     tokenizer = None,
     token_masses: dict = None,
+    basic_charge_only: bool = False,
 ) -> VectorizedFragmentIons | dict[str, np.ndarray]:
-    """Vectorized b/y fragment ion mass & m/z calculation across a batch of peptides."""
+    """Vectorized b/y fragment ion mass & m/z calculation across a batch of peptides.
+
+    If basic_charge_only, a fragment is only valid at the single charge given by its basic
+    residues: #RHK + 1 for b-ions, #RHK for y-ions (so y-ions without R/H/K are never valid).
+    This applies on top of the usual limits (z <= precursor charge and z <= max_charge).
+    """
     if max_length < 1:
         raise ValueError("max_length must be >= 1")
     if max_charge < 1:
@@ -171,6 +179,7 @@ def calculate_fragment_ions_vectorized(
     # Per-peptide residue masses. Leading terminal-modification tokens (e.g. "+42.011",
     # "+43.006", "-17.027") are not residues: fold their mass into the first residue.
     residue_masses = []
+    residue_basic = []  # 1 where the residue is R, H or K (modified or not)
     for p in peptides:
         toks = tokenizer(p)
         nterm = 0.0
@@ -180,6 +189,7 @@ def calculate_fragment_ions_vectorized(
         if rm:
             rm[0] += nterm
         residue_masses.append(rm)
+        residue_basic.append([t[0] in "RHK" for t in toks])
 
     lengths = np.array([len(r) for r in residue_masses], dtype=np.int32)
     P = len(residue_masses)
@@ -234,6 +244,22 @@ def calculate_fragment_ions_vectorized(
     # Validity mask across (P, 2, K, Z): fragment exists and z <= precursor charge
     valid_z = np.arange(1, Z + 1)[None, :] <= prec_charge[:, None]  # (P, Z)
     valid = np.broadcast_to(valid_k[:, None, :, None] & valid_z[:, None, None, :], mz.shape)
+
+    if basic_charge_only:
+        # Count R/H/K per fragment, using the same prefix-sum indexing as the masses
+        basic = np.zeros((P, L), dtype=np.int32)
+        for i, rb in enumerate(residue_basic):
+            basic[i, : len(rb)] = rb
+        basic_prefix = np.cumsum(basic, axis=1)
+        b_basic = np.take_along_axis(basic_prefix, safe_k, axis=1)
+        y_basic_before = np.where(
+            y_cut_idx >= 0,
+            np.take_along_axis(basic_prefix, np.clip(y_cut_idx, 0, max(L - 1, 0)), axis=1),
+            0,
+        )
+        y_basic = basic.sum(axis=1, keepdims=True) - y_basic_before
+        required_z = np.stack([b_basic + 1, y_basic], axis=1)  # (P, 2, K)
+        valid = valid & (required_z[..., None] == np.arange(1, Z + 1))
 
     if not flatten:
         return {

@@ -32,7 +32,7 @@ Contrastive:
 
 # Peptide
 SimCSE:
-  temp: 0.05
+  temp: 0.005
   mask_rate: 0.15
 PeptideMLM:
   mask_rate: 0.15 # fraction of residues selected for prediction
@@ -54,6 +54,7 @@ PepMS2FP:
   ion_types: ['b', 'y']
   max_ion_length: 30
   max_ion_charge: 2
+  basic_charge_only: True
 
 #nary_ab:
 #  buckets: 3

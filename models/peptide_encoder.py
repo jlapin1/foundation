@@ -22,6 +22,10 @@ def model_init(module):
         if module.use_class_token:
             module.class_token = nn.init.normal_(module.class_token, 0.0, 1.0)
 
+def add_mask(dictionary):
+    dictionary['<MASK>'] = len(dictionary)
+    return dictionary
+
 class PeptideEncoder(nn.Module):
     def __init__(
         self,
@@ -46,6 +50,7 @@ class PeptideEncoder(nn.Module):
         use_instrument=False,
         class_token=True,
         mask_null=False,
+        **kwargs
     ):
         super(PeptideEncoder, self).__init__()
         self.use_charge = use_charge
@@ -136,7 +141,7 @@ class PeptideEncoder(nn.Module):
 
     def Precursors(self, charge, ce, method):
         lst = []
-        if self.use_charge:
+        if self.use_charge and charge is not None:
             lst.append(self.charge_embedder(charge-1))
         if self.use_energy:
             lst.append(
@@ -146,6 +151,8 @@ class PeptideEncoder(nn.Module):
             )
         if self.use_method:
             lst.append(self.method_embedder(method))
+        if lst==[]:
+            return None
         joined = nn.functional.silu(th.cat(lst, dim=-1))
         precursor_embedding = self.unite_precursors(joined)
 
@@ -165,8 +172,8 @@ class PeptideEncoder(nn.Module):
         prepend = tensor[:,0]
         return tensor[:,1:], prepend
 
-    def add_pretokens(self, tensor, ce_emb):
-        if self.prec_type is not None and self.num>0:
+    def add_pretokens(self, tensor, ce_emb, mask=None):
+        if self.prec_type is not None and self.num>0 and ce_emb is not None:
             tensor = self.prepend_token(ce_emb, tensor)
         if self.use_class_token:
             if self.prec_type == 'pretoken_fuse':
@@ -177,8 +184,12 @@ class PeptideEncoder(nn.Module):
                 ce_emb = None
             else:
                 tensor = self.prepend_token(self.class_token, tensor)
+        if mask is not None:
+            difference = tensor.shape[1] - mask.shape[1]
+            prepend = th.zeros(mask.shape[0], difference, device=mask.device)
+            mask = th.cat([prepend, mask], dim=1)
 
-        return tensor, ce_emb
+        return tensor, ce_emb, mask
 
     def create_mask(self, intseq):
         bs, sl = intseq.shape
@@ -228,7 +239,7 @@ class PeptideEncoder(nn.Module):
         out = sequence + self.alpha_pos*self.pos[:intseq.shape[1]][None]
 
         PreEmb = self.Precursors(charge, energy, method) if self.at_least_1 else None
-        out, PreEmb = self.add_pretokens(out, PreEmb)
+        out, PreEmb, mask = self.add_pretokens(out, PreEmb, mask)
         
         attention_weights = []
         for layer in self.main:
@@ -241,7 +252,8 @@ class PeptideEncoder(nn.Module):
         return out
 
 class MS2Encoder(PeptideEncoder):
-    def __init__(self, dictionary, *args, **kwargs):
+    def __init__(self, dictionary, add_mask_token=False, *args, **kwargs):
+        if add_mask_token: dictionary = add_mask(dictionary)
         self.dictionary = dictionary
         self.NT = dictionary['X']
         kwargs['tokens'] = len(dictionary)
