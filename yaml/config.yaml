@@ -11,8 +11,8 @@ lr:
 max_steps: 1e10
 tasks:
   #- NaryTask
-  - AE
-  #- VAE
+  #- AE
+  - VAE
   #- JEPA
   #- Data2Vec
   #- Contrastive
@@ -50,13 +50,13 @@ pep_eval: # used instead of nn_eval when pretraining the peptide encoder (SimCSE
     batch_size: 1000
 
 # Logging
-log_wandb: True
+log_wandb: False
 wandb_project: foundation
 wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: True
+svwts: False
 svfreq: 1800
 svgrad: False
 debug: False

@@ -29,7 +29,7 @@ encoder_dict:
   loop_style: one
   embed_loop_iter: True
   inject_input: False
-  bottleneck_units: 128
+  bottleneck_units:
 
 peptide_encoder_dict:
   running_units: 512

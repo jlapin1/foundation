@@ -81,6 +81,8 @@ if 'AE' in config['tasks']:
     mconf['encoder_dict']['class_token'] = False
     assert mconf['encoder_dict']['bottleneck_units'] is not None, "Autoencoder requires a bottleneck_units"
     #mconf['encoder_dict']['bottleneck_units'] = mconf['header_dict']['tasks']['AE']['latent_dim']
+else:
+    assert mconf['encoder_dict']['bottleneck_units'] is None, "Only Autoencoder can have non-None bottleneck_units"
 
 # Peptide-encoder pretraining tasks (input is the peptide sequence, not a spectrum)
 peptide_pretraining = any(task in PEPTIDE_TASKS for task in config['tasks'])
