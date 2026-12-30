@@ -16,7 +16,7 @@ encoder_dict:
   prec_type: # pretoken_separate | pretoken_fuse | inject_pre
   use_charge: False
   use_mass: False
-  class_token: False
+  class_token: True
   bias: # 'pairwise' | 'regular' | False | None
   dropout: 0
   pw_mz_units: 512
@@ -95,6 +95,7 @@ header_dict:
       depth: 4
     JEPA:
       depth: 4
+    LeJEPA:
     Data2Vec:
       depth: 4
     Contrastive:

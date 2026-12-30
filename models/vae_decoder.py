@@ -109,7 +109,7 @@ class VAEDecoder(AEDecoder):
 
         decoded = self.decode(z)
 
-        return {'spectrum': decoded, "mu": mu, 'std': std}
+        return {'spectrum': decoded, "mu": mu, 'std': std, 'emb': x}
 
     def sample(self, batch_size: int) -> th.Tensor:
         z = th.randn(batch_size, self.latent_dim)

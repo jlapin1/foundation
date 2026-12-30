@@ -96,3 +96,19 @@ class JEPAPredictor(JEPATransformer):
 
         return out
 
+class LeJEPAProjector(nn.Module):
+    def __init__(
+        self,
+        in_units,
+        hidden_units=512,
+    ):
+        super(LeJEPAProjector, self).__init__()
+        self.mlp = nn.Sequential(
+            nn.Linear(in_units, hidden_units),
+            nn.SiLU(),
+            nn.Linear(hidden_units, in_units),
+        )
+
+    def forward(self, x, extract_ct=False):
+        return self.mlp(x)[:, 0] if extract_ct else self.mlp(x)
+

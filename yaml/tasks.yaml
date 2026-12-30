@@ -17,6 +17,13 @@ JEPA:
   context_prop: 0.25
   target_prop: 0.125
   target_blocks: 5
+LeJEPA:
+  local_views: 4
+  local_ss_rate: 0.4
+  global_views: 2
+  global_ss_rate: 0.9
+  lam: 0.05
+  alpha: 0.6
 Data2Vec:
   mask_prop: 0.15
   top_blocks: 5

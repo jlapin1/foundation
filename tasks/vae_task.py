@@ -1,6 +1,7 @@
 from .base_task import Task, MzAbInp, custom_sampler
 import torch
 import numpy as np
+from utils import compute_embedding_variance_metrics
 
 class VAE(Task):
     def __init__(self, binsz=0.1, mzlims=[0, 2000], kl_weight=1.0, subsample_rate=0):
@@ -12,6 +13,7 @@ class VAE(Task):
         self.bin_centers = self.bin_edges[:-1] + binsz / 2.0
         self.kl_weight = kl_weight
         self.subsample_rate = subsample_rate
+        self.step = 0
     
     def subsample(self, batch):
         device = batch['mz'].device
@@ -48,6 +50,7 @@ class VAE(Task):
         }
 
     def inptarg(self, batch):
+        self.step += 1
         mzab = MzAbInp(batch if self.subsample_rate==0 else self.subsample(batch))
         inp = {
             'x': mzab,
@@ -81,6 +84,7 @@ class VAE(Task):
         return inp
 
     def loss(self, prediction):
+        self.emb = prediction['emb']
         spectrum = prediction['spectrum']
         weights = self.rectify_target_for_looped(spectrum)
         recon_loss = 1 - (self.target*spectrum).sum(1) / self.target.norm(dim=1) / spectrum.norm(dim=1)
@@ -108,7 +112,9 @@ class VAE(Task):
         return weight
 
     def log_dict(self):
+        rank = True if self.step % 1000 == 0 else False
+        dic = compute_embedding_variance_metrics(self.emb, rank=rank)
         return {
             'kl_loss': self.kl_loss.item()
-        }
+        } | dic
 

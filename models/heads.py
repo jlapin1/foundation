@@ -332,6 +332,12 @@ class Header(nn.Module):
             dic = head_dic['JEPA']
             self.heads['JEPA'] = JEPAPredictor(**dic, in_units=IU)
 
+        if "LeJEPA" in head_dic.keys():
+            self.heads['LeJEPA'] = DummyModel(class_token=True)
+            #from .jepa_modules import LeJEPAProjector
+            #dic = head_dic['LeJEPA']
+            #self.heads['LeJEPA'] = LeJEPAProjector(**dic, in_units=IU)
+
         if "Data2Vec" in head_dic.keys():
             from .data2vec_modules import Data2VecPredictor
             dic = head_dic['Data2Vec']
