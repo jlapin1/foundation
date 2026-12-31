@@ -1,9 +1,12 @@
-from .base_task import Task, MzAbInp, custom_sampler
+from .base_task import Task, MzAbInp, custom_sampler, peak_sampling
 import torch
 import numpy as np
+from utils import compute_embedding_variance_metrics
+
+local_custom_sampler = lambda ab, alpha: torch.where(ab==0, 0, peak_sampling(ab, alpha))
 
 class AE(Task):
-    def __init__(self, binsz=0.1, mzlims=[0, 2000], subsample_rate=0):
+    def __init__(self, binsz=0.1, mzlims=[0, 2000], subsample_rate=0, alpha=0.5):
         super().__init__('both')
         self.binsz = binsz
         self.mzlims = mzlims
@@ -11,8 +14,10 @@ class AE(Task):
         self.bin_edges = torch.linspace(mzlims[0], mzlims[1], self.totbins)
         self.bin_centers = self.bin_edges[:-1] + binsz / 2.0
         self.subsample_rate = subsample_rate
+        self.alpha = alpha
+        self.step = 0
     
-    def subsample(self, batch):
+    def subsample(self, batch, alpha=0.5):
         device = batch['mz'].device
         
         # How many peaks should we keep
@@ -25,7 +30,7 @@ class AE(Task):
         )[None].tile([batch['ab'].shape[0], 1])
         
         # Sample
-        sample = custom_sampler(batch['ab'], 5.)
+        sample = local_custom_sampler(batch['ab'], alpha)
         # but don't select any non-peaks
         sample[array>=batch['length'][:,None]] = 0
         # Sort top sampled peaks
@@ -47,7 +52,8 @@ class AE(Task):
         }
 
     def inptarg(self, batch):
-        mzab = MzAbInp(batch if self.subsample_rate==0 else self.subsample(batch))
+        self.step += 1
+        mzab = MzAbInp(batch if self.subsample_rate==0 else self.subsample(batch, self.alpha))
         inp = {
             'x': mzab,
             'charge': batch['charge'],
@@ -80,7 +86,8 @@ class AE(Task):
         return inp
 
     def loss(self, prediction):
-        spectrum = prediction
+        self.emb = prediction['emb']
+        spectrum = prediction['spectrum']
         weights = self.rectify_target_for_looped(spectrum)
         recon_loss = 1 - (self.target*spectrum).sum(1) / self.target.norm(dim=1) / spectrum.norm(dim=1)
         recon_loss *= weights
@@ -101,5 +108,7 @@ class AE(Task):
         return weight
 
     def log_dict(self):
-        return {}
+        rank = True if self.step % 1000 == 0 else False
+        dic = compute_embedding_variance_metrics(self.emb, rank=rank)
+        return dic
 

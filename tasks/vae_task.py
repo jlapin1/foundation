@@ -1,10 +1,12 @@
-from .base_task import Task, MzAbInp, custom_sampler
+from .base_task import Task, MzAbInp, custom_sampler, peak_sampling
 import torch
 import numpy as np
 from utils import compute_embedding_variance_metrics
 
+local_custom_sampler = lambda ab, alpha: torch.where(ab==0, 0, peak_sampling(ab, alpha))
+
 class VAE(Task):
-    def __init__(self, binsz=0.1, mzlims=[0, 2000], kl_weight=1.0, subsample_rate=0):
+    def __init__(self, binsz=0.1, mzlims=[0, 2000], kl_weight=1.0, subsample_rate=0, alpha=0.5):
         super().__init__('both')
         self.binsz = binsz
         self.mzlims = mzlims
@@ -13,9 +15,10 @@ class VAE(Task):
         self.bin_centers = self.bin_edges[:-1] + binsz / 2.0
         self.kl_weight = kl_weight
         self.subsample_rate = subsample_rate
+        self.alpha = alpha
         self.step = 0
     
-    def subsample(self, batch):
+    def subsample(self, batch, alpha):
         device = batch['mz'].device
         
         # How many peaks should we keep
@@ -28,7 +31,7 @@ class VAE(Task):
         )[None].tile([batch['ab'].shape[0], 1])
         
         # Sample
-        sample = custom_sampler(batch['ab'], 5.)
+        sample = local_custom_sampler(batch['ab'], alpha)
         # but don't select any non-peaks
         sample[array>=batch['length'][:,None]] = 0
         # Sort top sampled peaks
@@ -51,7 +54,7 @@ class VAE(Task):
 
     def inptarg(self, batch):
         self.step += 1
-        mzab = MzAbInp(batch if self.subsample_rate==0 else self.subsample(batch))
+        mzab = MzAbInp(batch if self.subsample_rate==0 else self.subsample(batch, self.alpha))
         inp = {
             'x': mzab,
             'charge': batch['charge'],

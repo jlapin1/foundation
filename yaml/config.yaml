@@ -4,17 +4,17 @@ epochs: 50
 batch_size: 100
 lr:
   warmup_steps: 20000
-  flat_rate: 1e-4
+  flat_rate: 2e-4
   flat_steps: 0
   end_rate: 1e-5
   decay_steps: 3000000
 max_steps: 1e10
 tasks:
   #- NaryTask
-  #- AE
+  - AE
   #- VAE
   #- JEPA
-  - LeJEPA
+  #- LeJEPA
   #- Data2Vec
   #- Contrastive
   #- SimCSE
@@ -25,9 +25,9 @@ tasks:
   #- PepMS2FP
 
 # Downstream evaluation
-steps_per_report: 1000
+steps_per_report: 15000
 first_report:
-  pretrain_execute: True
+  pretrain_execute: False
   only_dnv: False
   loadpath: # For continuing from previous denovo run
 dnv_eval:
@@ -57,7 +57,7 @@ wandb_entity: joellapin
 
 # Loading and Saving
 loadpath:
-svwts: False
+svwts: True
 svfreq: 1800
 svgrad: False
 debug: False

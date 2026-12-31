@@ -63,7 +63,7 @@ class AEDecoder(nn.Module):
 
     def forward(self, emb):
         decoded = self.decode(emb)
-        return decoded
+        return {'spectrum': decoded, 'emb': emb}
 
 class VAEDecoder(AEDecoder):
     def __init__(
